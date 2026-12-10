@@ -16,7 +16,6 @@ jobs:
     env:
       CI: '1'
       BUILD_NUMBER: ${{ github.run_number }}
-      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
       IOS_PUSH_ENVIRONMENT: production
       IOS_TEAM_ID: FJX3SGU9AL
       IOS_PROFILE_NAME: Github Actions

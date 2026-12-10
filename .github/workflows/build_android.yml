@@ -16,7 +16,6 @@ jobs:
     env:
       CI: '1'
       BUILD_NUMBER: ${{ github.run_number }}
-      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
