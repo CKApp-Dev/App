@@ -244,6 +244,15 @@ jobs:
           generate_release_notes: true
           files: CK_app-${{ steps.version.outputs.version }}.ipa
 
+      - name: Upload app to TestFlight
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        uses: apple-actions/upload-testflight-build@v3
+        with:
+          app-path: artifacts/CKAPP.ipa
+          issuer-id: ${{ vars.APPSTORE_ISSUER_ID }}
+          api-key-id: ${{ vars.APPSTORE_API_KEY_ID }}
+          api-private-key: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+
       - name: Remove signing material
         if: always()
         run: |
@@ -256,22 +265,3 @@ jobs:
           if [[ -n "${IOS_WIDGET_PROFILE_UUID:-}" ]]; then
             rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/${IOS_WIDGET_PROFILE_UUID}.mobileprovision"
           fi
-
-  deploy-ios:
-    name: Deploy iOS to TestFlight
-    needs: build-ios
-    runs-on: macos-latest
-    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
-    steps:
-      - name: Download iOS build output
-        uses: actions/download-artifact@v5
-        with:
-          name: ios-build
-
-      - name: Upload app to TestFlight
-        uses: apple-actions/upload-testflight-build@v3
-        with:
-          app-path: ./CKAPP.ipa
-          issuer-id: ${{ vars.APPSTORE_ISSUER_ID }}
-          api-key-id: ${{ vars.APPSTORE_API_KEY_ID }}
-          api-private-key: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
