@@ -14,6 +14,7 @@ import {
   lineLimit,
   pickerStyle,
   tag,
+  textContentType,
   textInputAutocapitalization,
   type ModifierConfig,
 } from '@expo/ui/swift-ui/modifiers';
@@ -94,6 +95,8 @@ const KEYBOARD: Record<NonNullable<TextFieldRowProps['keyboard']>, ModifierConfi
   url: [keyboardType('url'), textInputAutocapitalization('never'), autocorrectionDisabled()],
   email: [keyboardType('email-address'), textInputAutocapitalization('never'), autocorrectionDisabled()],
   numeric: [keyboardType('numeric')],
+  // The keyboard's suggestion bar offers a code that just arrived in Mail or Messages.
+  code: [keyboardType('numeric'), textContentType('oneTimeCode')],
 };
 
 /**

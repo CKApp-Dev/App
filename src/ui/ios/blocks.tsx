@@ -31,6 +31,7 @@ import {
   font,
   foregroundStyle,
   frame,
+  lineHeight,
   monospacedDigit,
   multilineTextAlignment,
   onGeometryChange,
@@ -40,12 +41,14 @@ import {
   textSelection,
   type ModifierConfig,
 } from '@expo/ui/swift-ui/modifiers';
+import { Image as ExpoImage } from 'expo-image';
 import { useContext, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, useWindowDimensions, View } from 'react-native';
 
 import { usePalette } from '@/theme/palette';
 
 import { fitHeight, useRestTop, ViewportContext } from '../fit';
+import { LOGO, LOGO_SIZE } from '../logo';
 import type {
   ChoiceGridProps,
   EmbeddedProps,
@@ -57,22 +60,50 @@ import type {
   TileGridProps,
 } from '../types';
 import { NO_INSETS, primaryText, QUIET_FILL, secondaryText, useRowChrome } from './chrome';
-import { chunk, iosMajorVersion, sf } from './helpers';
+import { chunk, iosMajorVersion, isAccessibilityTextSize, sf } from './helpers';
+
+/** subheadline's size at the default text size, for `small`'s line height. */
+const SMALL_POINTS = 15;
+/** `small`'s lines: 1.25 × the type size, tighter than PingFang's own (about 1.35). */
+const SMALL_LINE_HEIGHT = 1.25;
 
 /**
- * Body text, a large bold line (e.g. the help screen's pick) or a page title,
- * optionally under the CK 倒三角.
+ * Body text, a compact paragraph, a large bold line (e.g. the help screen's
+ * pick) or a page title, optionally under the CK APP logo.
  */
-export function TextBlock({ text, secondary = false, size = 'body', brandMark = false, selectable = false }: TextBlockProps) {
+export function TextBlock({
+  text,
+  secondary = false,
+  size = 'body',
+  brandMark = false,
+  selectable = false,
+  timer = false,
+  tinted = false,
+}: TextBlockProps) {
   const palette = usePalette();
   const chrome = useRowChrome();
+  const { fontScale } = useWindowDimensions();
+  const design = timer ? 'rounded' : undefined;
+  const fonts = {
+    small: font({ textStyle: 'subheadline', design }),
+    body: font({ textStyle: 'body', design }),
+    large: font({ textStyle: 'title2', weight: 'bold', design }),
+    title: font({ textStyle: 'largeTitle', weight: 'bold', design }),
+  };
+  let color = secondary ? secondaryText : primaryText;
+  if (tinted) color = foregroundStyle(palette.tint);
   const textView = (extra: ModifierConfig[]) => (
     <Text
       modifiers={[
-        size === 'title'
-          ? font({ textStyle: 'largeTitle', weight: 'bold' })
-          : font({ textStyle: size === 'large' ? 'title2' : 'body', weight: size === 'large' ? 'bold' : 'regular' }),
-        secondary ? secondaryText : primaryText,
+        fonts[size],
+        color,
+        ...(timer ? [monospacedDigit()] : []),
+        // iOS 26 and later; earlier versions keep the font's own spacing. At
+        // the accessibility sizes, where RN's fontScale strays from
+        // subheadline's own scale, the lines keep theirs too.
+        ...(size === 'small' && !isAccessibilityTextSize(fontScale)
+          ? [lineHeight(Math.round(SMALL_POINTS * SMALL_LINE_HEIGHT * fontScale))]
+          : []),
         ...(size === 'title' ? [accessibilityAddTraits(['isHeader'])] : []),
         ...(selectable ? [textSelection(true)] : []),
         ...extra,
@@ -82,8 +113,16 @@ export function TextBlock({ text, secondary = false, size = 'body', brandMark = 
   );
   if (!(brandMark && size === 'title')) return textView(chrome);
   return (
-    <VStack alignment="leading" spacing={20} modifiers={[padding({ top: 24 }), ...chrome]}>
-      <Image systemName="arrowtriangle.down.fill" modifiers={[font({ size: 64 }), foregroundStyle(palette.tint), accessibilityHidden(true)]} />
+    <VStack alignment="leading" spacing={16} modifiers={[padding({ top: 8 }), ...chrome]}>
+      {/* SwiftUI's Image reads only files, not bundled assets, so the logo
+          is a React Native image hosted at a fixed frame, as Embedded does. */}
+      <ZStack modifiers={[frame({ width: LOGO_SIZE.width, height: LOGO_SIZE.height }), accessibilityHidden(true)]}>
+        <RNHostView>
+          <View collapsable={false} style={{ flex: 1 }} pointerEvents="none">
+            <ExpoImage source={LOGO} style={{ flex: 1 }} contentFit="contain" accessible={false} />
+          </View>
+        </RNHostView>
+      </ZStack>
       {textView([])}
     </VStack>
   );

@@ -14,6 +14,7 @@ import { toDateKey } from '@/lib/dates';
 import { useScheduleStore } from '@/store/schedule';
 import { useSettingsStore } from '@/store/settings';
 import { ListScreen, Loading, Notice, NowCard, Section } from '@/ui';
+import { useMenuWidget, useScheduleWidget } from '@/widgets/use-day-widgets';
 import { useNowWidget } from '@/widgets/use-now-widget';
 
 import { hasRail, nowCard, nowState, railOf, slotsOn, type NowState } from './now';
@@ -59,8 +60,12 @@ export default function TodayScreen() {
 
   const calendar: SchoolCalendarContext = { events: school.events, term: school.term, grade: gradeOfClass(userClass) };
   const data = timetable.data;
-  // The Home Screen and Lock Screen widget follows the same day (in builds that have it).
-  useNowWidget(data ? { ...calendar, periods: data.periods, rows, semesterStart: data.semesterStart } : null, toDateKey(now));
+  // The Home Screen and Lock Screen widgets follow the same day (in builds that have them).
+  const dayKey = toDateKey(now);
+  const widgetInput = data ? { ...calendar, periods: data.periods, rows, semesterStart: data.semesterStart } : null;
+  useNowWidget(widgetInput, dayKey);
+  useScheduleWidget(widgetInput, dayKey);
+  useMenuWidget(data ? { ...calendar, periods: data.periods } : null, dayKey);
   const state = data ? nowState({ ...calendar, now, periods: data.periods, rows, semesterStart: data.semesterStart, userClass }) : null;
   const rail = data ? railOf(now, slotsOn(now, data.periods, rows, data.semesterStart)) : null;
 

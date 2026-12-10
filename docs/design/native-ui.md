@@ -134,7 +134,7 @@ unit-tested). Platform kit files must not contain feature logic.
   in-content text field; with a large title it sits under the title.
 - Editors (`/todo-editor`, `/event-editor`, `/schedule-editor`, new
   `/categories`, `/youbike-picker`, `/metro-picker`, `/youbike-rename`,
-  `/restaurant`) are modal routes: iOS page sheet with 取消 (left) and a
+  `/restaurant`, `/meet-editor`) are modal routes: iOS page sheet with 取消 (left) and a
   prominent 儲存 (right) in the navigation bar, or the tinted ✓ (完成) where
   nothing is saved; Android full-screen modal with a close icon (left) and a
   儲存 text button (right). Destructive actions are a `ButtonRow
@@ -180,7 +180,7 @@ period in session is ringed as well as tinted).
 | `TextFieldRow` | `TextField` (vertical axis when multiline) | `OutlinedTextField` with label |
 | `DateRow` | `DatePicker displayedComponents={['date']}` (compact) | `ListItem` showing the date › `DatePickerDialog` |
 | `ButtonRow` | `Button` (role, systemImage); `prominent` → `borderedProminent` | `ListItem` clickable in primary/error colour; `prominent` → filled `Button` |
-| `TextBlock` | `Text`; `size: 'title'` → large title, `brandMark` → the 倒三角 above it | `Text` bodyMedium; `title` → headlineLarge |
+| `TextBlock` | `Text`; `size: 'small'` → subheadline with 1.25× lines (`lineHeight`, iOS 26+, not at the accessibility sizes), `'title'` → large title, `brandMark` → the CK APP logo above it (`assets/images/logo.png` in an `RNHostView`, 144 × 110 pt) | `Text` bodyMedium; `small` → bodyMedium at 18sp lines, `title` → headlineLarge, `brandMark` → the logo as a Compose `Image` |
 | `EmptyState` | `ContentUnavailableView` on iOS 17+, `VStack` fallback on 16.x | centred `Column`: 48dp icon, titleMedium, bodyMedium, `TextButton` |
 | `Notice` | `Label` with warning/info symbol + text, optional button | tonal `Card` (errorContainer / secondaryContainer) |
 | `Loading` | `ProgressView` + label | `LinearProgressIndicator`/`CircularProgressIndicator` + label |
@@ -483,17 +483,38 @@ remote data.
   with `Row` 關於 CK APP (detail: the version) → 關於. iOS switches are the
   system green, as in Settings.
 
-### Welcome (你是哪一班？, /welcome)
-- Shown once on a new install, full screen, before 今天: the 倒三角 over the
-  title (`TextBlock size="title" brandMark`), a line on what the class is for
-  and that it stays on the phone, segmented 高一 / 高二 / 高三, the grade's
-  classes as a `ChoiceGrid`, a prominent 開始使用 (enabled once a class is
-  chosen; loads its timetable) and 先看看，之後再選. Either way
-  `settings.welcomed` is set and 今天 opens. Skipping leaves the class empty
-  (`DEFAULT_CLASS` is ""): 今天's card then says 選擇班級 and its chip 班級,
-  課表's empty state offers 選擇班級, and 設定's 班級 picker shows 尚未選擇 until
-  one is picked (the first pick needs no confirmation). No class is ever
-  assumed.
+### Onboarding (/welcome)
+- Shown once on a new install, full screen, before 今天: a few steps in a
+  stack of their own (`src/app/welcome/`), so each slides in the platform's
+  way and back returns to the step before. The bar has no title, only back
+  and 略過 (every step but the last), which goes straight to 今天. Each step
+  is a `ListScreen` whose subtitle counts the steps (`第 2 步，共 4 步`),
+  then a `TextBlock size="title"` and a compact secondary paragraph
+  (`size="small"`). The steps
+  (`src/features/welcome/steps.ts`), fixed when the tour opens:
+  1. 歡迎使用 CK APP: the CK APP logo over the title (`brandMark`, this
+     step only), then 五個分頁, a `Row` per tab (`TABS`) with its tab-bar symbol
+     and a line on what it is for, and a prominent 下一步.
+  2. 你是哪一班？: a line on what the class is for and that it stays on the
+     phone, segmented 高一 / 高二 / 高三, the grade's classes as a
+     `ChoiceGrid`, a prominent 下一步 (enabled once a class is chosen; loads
+     its timetable) and 先跳過，之後再選.
+  3. 要接收公告通知嗎？, only where push works (not the simulator, Expo Go or
+     a build without Firebase) and no choice has been made (after 重設個人資料
+     與設定 it is not asked again): what the notifications are for and that
+     the system asks next, a prominent 開啟通知 (the system dialog; allowed,
+     it registers in the background, refused, it is turned off) and 暫時不要
+     (turned off). While the tour is up the automatic first-launch prompt
+     waits; skipped, it shows over 今天 as before.
+  4. 準備好了: the class chosen (or that it can be chosen later), then 小技巧:
+     更改班級與設定 (the class button on 今天), 加入主畫面小工具 (iOS only),
+     問題與建議 (關於 CK APP), and a prominent 開始使用.
+- Finished or skipped, `settings.welcomed` is set and 今天 opens. Skipping
+  the class leaves it empty (`DEFAULT_CLASS` is ""): 今天's card then says
+  選擇班級 and its chip 班級, 課表's empty state offers 選擇班級, and 設定's 班級
+  picker shows 尚未選擇 until one is picked (the first pick needs no
+  confirmation). No class is ever assumed. The legacy import landing with
+  the previous app's class while the tour is up ends it, as if answered.
 
 ### 紀念品 (Souvenir)
 - Keeps the WebView (it is a website). Failure → kit `EmptyState` 目前無法載入
@@ -510,14 +531,45 @@ remote data.
   the rest 45% white (3.5:1 on the navy). The
   layout is a `'widget'` function (Babel turns it into source text that the
   extension runs with @expo/ui's SwiftUI views as globals).
-- At launch, the app registers the layout before onboarding or timetable
-  loading. An empty installation gets a 選擇班級 / 打開 App 選擇班級 snapshot
-  for the widget gallery; an existing saved timeline is preserved. WidgetKit's
-  empty-props placeholder uses the same fallback.
-- The app writes the timeline whenever 今天's inputs change and once a day: the
-  next 36 hours, one entry per bell and midnight (`now-timeline.ts`,
-  unit-tested), so the widget follows the school day without the app open.
-- Included by default at prebuild: it adds the extension
+- The 課表 widget (Home Screen small, medium and large, on the system
+  background): the day's periods from its first lesson to its last, today
+  until the last lesson ends and then the next school day (`今天 星期三`,
+  `明天 星期四`, `10/12 星期一`). Small and medium put the morning beside the
+  afternoon (medium with each start time); large lists one row per period with
+  its times, and lunch. The period in session sits on the tinted fill
+  (`tintContainer`), those over are tertiary, a 空堂 secondary. An exam day
+  shows the exam instead (`第1次定期考 第1天`). Opens 課表.
+- The 熱食部 widget (small, medium and large): the day's dishes from the Data
+  repo's week file (`menus/<Monday>.json`), today's until lunch is over (the
+  first bell after the long gap, else 13:00) and then the next school day's,
+  as 今天's 午餐 row picks it. Small lists five names and `還有 3 道`; medium
+  the rice dishes beside the rest, with prices; large the printed list with
+  項次 and prices in the tint, ruled under the rice dishes. For a day whose
+  week has no file (so far, every week: the Data repo publishes only images)
+  it shows the day's printed menu instead: the app downloads
+  `menus/<Monday>_<n>.png`, crops it with expo-image-manipulator to the dish
+  rows (no date band, no blank tail) and saves the pieces in the App Group
+  folder, since the extension can only read files (`menu-photo.ts`,
+  `save-menu-photos.ts`). Small shows rows 1–4, medium rows 1–4 beside 5–8,
+  large all eight, each fitted and with rounded corners; an image that is not
+  the printed template is shown whole. Each day is fetched at most every six
+  hours (a failure waits 30 minutes), and days the widget no longer shows are
+  deleted. A day without either says `點一下查看菜單`. Opens 熱食部 on that
+  day.
+- At launch, the app registers every layout before onboarding or timetable
+  loading. An empty installation gets a snapshot for the widget gallery (現在:
+  選擇班級 / 打開 App 選擇班級; 課表: 打開 App 選擇班級; 熱食部: 打開 App
+  查看菜單); an existing saved timeline is preserved. WidgetKit's empty-props
+  placeholder uses the same fallback.
+- 今天 writes the timelines whenever its inputs change and once a day, so the
+  widgets follow the school day without the app open: 現在 the next 36 hours,
+  one entry per bell and midnight (`now-timeline.ts`); 課表 the next four
+  days, one per bell and midnight (`schedule-timeline.ts`), enough to carry
+  a Friday afternoon to Monday; 熱食部 the next seven days, one at each
+  lunch's end and midnight (`menu-timeline.ts`), fetching this week's file
+  and, near the weekend, the next. All unit-tested, and the layouts are
+  evaluated in tests as the extension runs them (`widget-layouts.test.ts`).
+- Included by default at prebuild: all three widgets share one extension
   (`org.capacitor.quasar.ckapp.ExpoWidgetsTarget`) and the App Group
   `group.org.capacitor.quasar.ckapp`. Both the app and extension identifiers
   must have that App Group registered in the Apple Developer account. Release

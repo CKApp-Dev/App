@@ -24,6 +24,13 @@ export type IconValue = (typeof icons)[keyof typeof icons];
 /** "#RRGGBB" */
 export type HexColor = string;
 
+/**
+ * A status the platform colours itself, so it follows light and dark mode and
+ * Increase Contrast: positive is iOS systemGreen (a green tuned to the
+ * Material scheme on Android), neutral is systemGray (Material outline).
+ */
+export type StatusColor = 'positive' | 'neutral';
+
 export interface ListScreenProps {
   children: ReactNode;
   /**
@@ -140,8 +147,8 @@ export interface RowProps {
   mark?: RowMark;
   /** Secondary text after the title on its line, e.g. a nickname (林乾). */
   titleAside?: string;
-  /** A status dot before the subtitle, e.g. green for 營業中. */
-  subtitleDotColor?: HexColor;
+  /** A status dot before the subtitle, e.g. green for 營業中, or `positive` for 讀書中. */
+  subtitleDotColor?: HexColor | StatusColor;
   /** A third line under the subtitle, e.g. the period's note. */
   note?: string;
   /** Small grey tags above the title, e.g. 116升學. */
@@ -242,7 +249,12 @@ export interface TextFieldRowProps {
   onChangeText: (value: string) => void;
   placeholder?: string;
   multiline?: boolean;
-  keyboard?: 'default' | 'url' | 'email' | 'numeric';
+  /**
+   * code: a one-time code, e.g. an emailed 驗證碼: the number pad, and on iOS
+   * the keyboard offers the code from Mail or Messages (textContentType
+   * oneTimeCode).
+   */
+  keyboard?: 'default' | 'url' | 'email' | 'numeric' | 'code';
   autoFocus?: boolean;
   maxLength?: number;
 }
@@ -270,11 +282,24 @@ export interface ButtonRowProps {
 export interface TextBlockProps {
   text: string;
   secondary?: boolean;
-  /** body; large: a bold title-2 line; title: a page title (large title, bold). @default 'body' */
-  size?: 'body' | 'large' | 'title';
-  /** Draws the CK 倒三角 above a `title`, e.g. on the welcome screen. */
+  /**
+   * small: a compact paragraph with tight lines (iOS subheadline, Android
+   * body medium), e.g. the line under an onboarding step's title; body;
+   * large: a bold title-2 line; title: a page title (large title, bold).
+   * @default 'body'
+   */
+  size?: 'small' | 'body' | 'large' | 'title';
+  /** Draws the CK APP logo (assets/images/logo.png) above a `title`, e.g. on the onboarding's first step. */
   brandMark?: boolean;
   selectable?: boolean;
+  /**
+   * A running clock, e.g. 建中卷王's 1:05:09: every digit keeps one width so
+   * the line holds still as it ticks, in the rounded design on iOS (SF's
+   * digits are proportional; Android's Roboto digits are already tabular).
+   */
+  timer?: boolean;
+  /** In the tint, e.g. that clock while it runs. */
+  tinted?: boolean;
 }
 
 export interface KitAction {

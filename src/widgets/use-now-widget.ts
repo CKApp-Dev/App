@@ -13,8 +13,11 @@ import { nowTimeline } from './now-timeline';
  * prebuild; ENABLE_WIDGETS=0 opts out locally. Unsupported builds and other
  * platforms never load the widget layout.
  */
-export const WIDGETS_ENABLED = Platform.OS === 'ios'
-  && Boolean(requireOptionalNativeModule<{ widgetsDirectory: string }>('ExpoWidgets')?.widgetsDirectory);
+export const WIDGETS_DIRECTORY: string | null = (Platform.OS === 'ios'
+  && requireOptionalNativeModule<{ widgetsDirectory: string }>('ExpoWidgets')?.widgetsDirectory) || null;
+
+/** Whether this build has the widget extension; WIDGETS_DIRECTORY is the folder (a file URL) it shares with the app. */
+export const WIDGETS_ENABLED = WIDGETS_DIRECTORY !== null;
 
 let timelineWritten = false;
 

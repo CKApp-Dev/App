@@ -13,6 +13,7 @@ import { useFoodStore } from '@/store/food';
 import { useNewsStore } from '@/store/news';
 import { useScheduleStore } from '@/store/schedule';
 import { useSettingsStore, type HomeWidgets } from '@/store/settings';
+import { useStudyStore } from '@/store/study';
 import { useTodoStore } from '@/store/todo';
 import { useTransportStore } from '@/store/transport';
 import {
@@ -135,7 +136,7 @@ export default function SettingsScreen() {
 }
 
 function confirmReset() {
-  Alert.alert('重設個人資料與設定？', '自訂課表、活動、待辦、釘選、收藏、追蹤車站及設定會刪除，無法復原。', [
+  Alert.alert('重設個人資料與設定？', '自訂課表、活動、待辦、釘選、收藏、追蹤車站、這支手機上的讀書紀錄及設定會刪除，無法復原。', [
     { text: '取消', style: 'cancel' },
     { text: '清除', style: 'destructive', onPress: resetEverything },
   ]);
@@ -156,6 +157,8 @@ function resetEverything() {
   useFoodStore.getState().reset();
   useTransportStore.getState().reset();
   useSettingsStore.getState().reset();
+  // Only this phone's copy: the 建中卷王 account keeps its own history.
+  useStudyStore.getState().reset();
   queryClient.clear();
   // Only closing the sheet would leave 今天 up with no class, and the welcome
   // screen the reset re-armed would wait for the next launch: index.tsx

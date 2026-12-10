@@ -1,7 +1,7 @@
 import { describe, expect, test } from '@jest/globals';
 
 import { buildMonthGrid, groupTodosByDate, itemsForDay } from './calendar-grid';
-import { isSchoolCalendarFile, isSchoolEvent, toSchoolEvents, type SchoolCalendarFile } from './school-calendar';
+import { isSchoolCalendarFile, isSchoolEvent, pickPublishedCalendar, toSchoolEvents, type SchoolCalendarFile } from './school-calendar';
 import type { CalendarEvent, Todo } from './types';
 
 describe('calendar dates and items', () => {
@@ -51,5 +51,25 @@ describe('read-only school calendar', () => {
     expect(events[0].school).toMatchObject({ department: '學務處', tentative: true });
     expect(isSchoolEvent(events[0])).toBe(true);
     expect(isSchoolCalendarFile({ term: [], events: [] })).toBe(false);
+  });
+
+  test('reads the term published on the admin website and ignores drafts', () => {
+    const term = (id: string, status: string) => ({
+      id,
+      data: {
+        term: `${id.slice(0, 3)}學年度第${id.slice(4)}學期`, status, source: '行事曆.pdf',
+        events: [{ title: '開學', startDate: '2026-08-31', endDate: '2026-08-31', department: null, tentative: false, approximate: false }],
+        createdAt: { seconds: 1 }, updatedAt: { seconds: 2 }, createdBy: 'admin', updatedBy: 'admin',
+      },
+    });
+    const picked = pickPublishedCalendar([term('115-2', 'draft'), term('115-1', 'published')]);
+    // Only the fields a term file has, so the copy can be cached as JSON.
+    expect(picked).toEqual({ term: '115學年度第1學期', events: term('115-1', 'published').data.events });
+    expect(toSchoolEvents(picked!)).toHaveLength(1);
+    // Two published at once (mid-switch): the later term wins.
+    expect(pickPublishedCalendar([term('115-1', 'published'), term('115-2', 'published')])?.term).toBe('115學年度第2學期');
+    expect(pickPublishedCalendar([term('115-1', 'draft')])).toBeNull();
+    expect(pickPublishedCalendar([])).toBeNull();
+    expect(pickPublishedCalendar([{ id: 'current', data: term('115-1', 'published').data }, { id: '115-1', data: { status: 'published', events: 'x' } }])).toBeNull();
   });
 });

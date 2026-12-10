@@ -3,6 +3,7 @@ import {
   Column,
   FlowRow,
   Icon,
+  Image,
   LoadingIndicator,
   OutlinedButton,
   RNHostView,
@@ -35,6 +36,7 @@ import { Platform, ToastAndroid, useWindowDimensions, View } from 'react-native'
 import { icons } from '@/components/icons';
 
 import { fitHeight, useRestTop, ViewportContext } from '../fit';
+import { LOGO, LOGO_SIZE } from '../logo';
 import type {
   ChoiceGridProps,
   CrowdBarProps,
@@ -62,16 +64,25 @@ export function TextBlock({
   size: textSize = 'body',
   brandMark = false,
   selectable = false,
+  // `timer` needs nothing here: Roboto's digits are tabular already.
+  tinted = false,
 }: TextBlockProps) {
   const m = useM3();
   const inCard = useInCard();
   let typography: 'headlineLarge' | 'headlineSmall' | 'bodyMedium' | 'bodyLarge' = secondary ? 'bodyMedium' : 'bodyLarge';
+  if (textSize === 'small') typography = 'bodyMedium';
   if (textSize === 'large') typography = 'headlineSmall';
   if (textSize === 'title') typography = 'headlineLarge';
   const textView = (
     <Text
-      color={secondary ? m.onSurfaceVariant : m.onSurface}
-      style={{ typography, fontWeight: textSize === 'title' ? '700' : undefined }}
+      color={tinted ? m.primary : secondary ? m.onSurfaceVariant : m.onSurface}
+      style={{
+        typography,
+        fontWeight: textSize === 'title' ? '700' : undefined,
+        // small: 1.3 × body medium's 14sp, under its own 20sp. In sp, so it
+        // grows with the font scale.
+        lineHeight: textSize === 'small' ? 18 : undefined,
+      }}
       modifiers={[
         fillMaxWidth(),
         inCard ? padding(16, 12, 16, 12) : padding(16, 0, 16, 0),
@@ -84,11 +95,13 @@ export function TextBlock({
   );
   if (!(brandMark && textSize === 'title')) return textView;
   return (
-    <Column verticalArrangement={{ spacedBy: 20 }} modifiers={[fillMaxWidth(), padding(0, 24, 0, 0)]}>
-      {/* The CK 倒三角. */}
-      <Text color={m.primary} style={{ fontSize: 56 }} modifiers={[padding(16, 0, 16, 0)]}>
-        ▼
-      </Text>
+    <Column verticalArrangement={{ spacedBy: 16 }} modifiers={[fillMaxWidth(), padding(0, 8, 0, 0)]}>
+      {/* The CK APP logo, decorative: the title names the app. */}
+      <Image
+        source={LOGO}
+        contentDescription={null}
+        modifiers={[padding(16, 0, 16, 0), size(LOGO_SIZE.width, LOGO_SIZE.height)]}
+      />
       {textView}
     </Column>
   );

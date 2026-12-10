@@ -4180,6 +4180,18 @@ expo-haptics@~57.0.3:
   resolved "https://registry.npmjs.org/expo-haptics/-/expo-haptics-57.0.3.tgz"
   integrity sha512-qucUXtwtJdtECKSQK5D6TQBc/0SxKj7s5wQ4mrfSxhZsHrS9a4rcxINl/gbruMaY9spTXStco32ST4pV0vXmxw==
 
+expo-image-loader@~57.0.1:
+  version "57.0.1"
+  resolved "https://registry.npmjs.org/expo-image-loader/-/expo-image-loader-57.0.1.tgz"
+  integrity sha512-uhrZKLT/cTl2mXyR28kPpVkS5O+PK9N1QA/07IFM4f5T4g0lTW1JHT3NEWwEEsGFldPmVX4j7LwUVVZxE+woug==
+
+expo-image-manipulator@~57.0.23:
+  version "57.0.23"
+  resolved "https://registry.npmjs.org/expo-image-manipulator/-/expo-image-manipulator-57.0.23.tgz"
+  integrity sha512-onsGKvXKdJP4rRFOefLybANk0YuVB2eamnTtpMMdcXKJNPTWikwIfV2YaVNb/B5N+ayyMxrnyj4/0Zdr+QqWhw==
+  dependencies:
+    expo-image-loader "~57.0.1"
+
 expo-image@~57.0.5:
   version "57.0.5"
   resolved "https://registry.npmjs.org/expo-image/-/expo-image-57.0.5.tgz"

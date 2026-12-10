@@ -1,6 +1,6 @@
 // 校園: everything that is not a daily tab. The newest 校網 announcements
 // (unread first, then pinned), then 交通 with the followed stations' numbers,
-// 建北特約, 校慶紀念品 and 選擇障礙小幫手, each pushed in this tab's stack.
+// 建北特約, 校慶紀念品, 選擇障礙小幫手 and 建中卷王, each pushed in this tab's stack.
 // Layout per docs/design/native-ui.md, "校園 (Campus)".
 import { router } from "expo-router";
 
@@ -11,6 +11,7 @@ import { openNews } from "@/features/news/news-actions";
 import { groupNews, newsSubtitle, newsTags } from "@/features/news/news-view";
 import { useSchoolNews } from "@/features/news/use-school-news";
 import { useNewsStore } from "@/store/news";
+import { useStudyStore } from "@/store/study";
 import { useTransportStore } from "@/store/transport";
 import { usePalette } from "@/theme/palette";
 import { ListScreen, Row, Section, TextBlock } from "@/ui";
@@ -29,6 +30,10 @@ export default function CampusScreen() {
   const { query, partialFailure, refetch } = useSchoolNews();
   const pinned = useNewsStore((state) => state.pinned);
   const lastClearedTime = useNewsStore((state) => state.lastClearedTime);
+  const studySubject = useStudyStore((state) => state.session?.subject);
+  const studySubtitle = studySubject
+    ? `計時中：${studySubject}`
+    : "讀書計時、群組與排行（限建中學生）";
   const youbikeCount = useTransportStore((state) => state.youbike.length);
   const metroCount = useTransportStore((state) => state.metro.length);
   // The followed stations' numbers, fetched once (not polled) while 校園 is open.
@@ -166,6 +171,20 @@ export default function CampusScreen() {
         </Section>
 
         <Section title="工具" prominent>
+          <Row
+            title="建中卷王"
+            subtitle={studySubtitle}
+            icon={icons.timer}
+            accessory="chevron"
+            onPress={() => router.push("/(tabs)/campus/study")}
+          />
+          <Row
+            title="約開會"
+            subtitle="用邀請碼揪同學，找大家都有空的時間"
+            icon={icons.meeting}
+            accessory="chevron"
+            onPress={() => router.push("/(tabs)/campus/meet")}
+          />
           <Row
             title="選擇障礙小幫手"
             subtitle="輸入選項，幫你抽一個"

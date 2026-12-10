@@ -82,6 +82,26 @@ export const icons = {
   // (the kit tints an active toggle) as only outlined symbols ship.
   pinFilled: Icon.select({ ios: 'pin.fill', android: import('@expo/material-symbols/keep.xml') }),
   share: Icon.select({ ios: 'square.and.arrow.up', android: import('@expo/material-symbols/share.xml') }),
+  // 建中卷王.
+  timer: Icon.select({ ios: 'timer', android: import('@expo/material-symbols/timer.xml') }),
+  play: Icon.select({ ios: 'play.fill', android: import('@expo/material-symbols/play_arrow.xml') }),
+  stop: Icon.select({ ios: 'stop.fill', android: import('@expo/material-symbols/stop.xml') }),
+  group: Icon.select({ ios: 'person.3', android: import('@expo/material-symbols/groups.xml') }),
+  ranking: Icon.select({ ios: 'chart.bar', android: import('@expo/material-symbols/leaderboard.xml') }),
+  person: Icon.select({ ios: 'person.crop.circle', android: import('@expo/material-symbols/person.xml') }),
+  verified: Icon.select({ ios: 'checkmark.shield', android: import('@expo/material-symbols/verified_user.xml') }),
+  logout: Icon.select({ ios: 'rectangle.portrait.and.arrow.right', android: import('@expo/material-symbols/logout.xml') }),
+  // 約開會.
+  meeting: Icon.select({ ios: 'calendar.badge.clock', android: import('@expo/material-symbols/calendar_clock.xml') }),
+  editCalendar: Icon.select({ ios: 'calendar.badge.checkmark', android: import('@expo/material-symbols/edit_calendar.xml') }),
+  // The onboarding's tour of the tabs (src/features/welcome), as the tab bar
+  // draws them (TABS in src/features/registry.ts); 行事曆 and 美食 reuse
+  // calendar and forkKnife above.
+  tabToday: Icon.select({ ios: 'sun.max', android: import('@expo/material-symbols/light_mode.xml') }),
+  tabSchedule: Icon.select({ ios: 'tablecells', android: import('@expo/material-symbols/table_chart.xml') }),
+  tabCampus: Icon.select({ ios: 'building.columns', android: import('@expo/material-symbols/account_balance.xml') }),
+  // The onboarding's Home Screen widget tip (iOS).
+  widgets: Icon.select({ ios: 'square.grid.2x2', android: import('@expo/material-symbols/widgets.xml') }),
 };
 
 export type IconKey = keyof typeof icons;

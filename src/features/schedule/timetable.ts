@@ -113,6 +113,26 @@ export function isGradeFile(data: unknown): data is GradeFile {
   });
 }
 
+/** Where the admin website publishes a term's 課表, one document per term holding every class. */
+export const CLASS_SCHEDULES_COLLECTION = 'classSchedules';
+
+/**
+ * The newest term published on the admin website, as one grade file holding
+ * every class, or null when none is. A malformed class is left out rather
+ * than hiding the whole term.
+ */
+export function pickPublishedSchedule(docs: readonly { id: string; data: unknown }[]): GradeFile | null {
+  const terms = docs.flatMap(({ id, data }) => {
+    if (!/^\d{3}-[12]$/.test(id) || !isRecord(data) || data.status !== 'published' || !Array.isArray(data.classes)) return [];
+    const { periods } = data;
+    const classes = data.classes.filter((entry) => isGradeFile({ periods, classes: [entry] }));
+    // Only the plain fields: the document's timestamps cannot be cached as JSON.
+    const file = { academic_year: data.term, semester_start: data.semesterStart, periods, classes };
+    return isGradeFile(file) ? [{ id, file }] : [];
+  }).sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+  return terms[0]?.file ?? null;
+}
+
 export interface Timetables {
   /** The bundled timetable of every class, keyed by class id ("101"). */
   byClass: Record<string, ScheduleRow[]>;

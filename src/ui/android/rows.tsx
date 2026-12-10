@@ -34,6 +34,7 @@ import {
   type ModifierConfig,
 } from '@expo/ui/jetpack-compose/modifiers';
 import { useState } from 'react';
+import { useColorScheme } from 'react-native';
 
 import { icons } from '@/components/icons';
 import { isDateKey } from '@/lib/dates';
@@ -47,6 +48,7 @@ import type {
   RowAction,
   RowMark,
   RowProps,
+  StatusColor,
   ToggleRowProps,
 } from '../types';
 import { RowDivider } from './divider';
@@ -59,6 +61,17 @@ import {
   withAlpha,
 } from './helpers';
 import { iconSource, TRANSPARENT, useInCard, useM3 } from './theme';
+
+/**
+ * A hex colour as is; a StatusColor in Material terms. M3 has no green role,
+ * so positive is a green at the scheme's tone (40 light, 80 dark, as primary
+ * is); neutral is the outline.
+ */
+function statusColor(color: string, m: ReturnType<typeof useM3>, dark: boolean): string {
+  if (color === ('positive' satisfies StatusColor)) return dark ? '#6DD58C' : '#1B873F';
+  if (color === ('neutral' satisfies StatusColor)) return m.outline;
+  return color;
+}
 
 /** Material's disabled-content opacity. */
 const DISABLED = 0.38;
@@ -116,6 +129,7 @@ export function Row({
   disabled = false,
 }: RowProps) {
   const m = useM3();
+  const dark = useColorScheme() === 'dark';
   const [menuOpen, setMenuOpen] = useState(false);
   const hasActions = !!actions?.length;
   const fade = (color: string) => (disabled ? withAlpha(color, DISABLED) : color);
@@ -184,7 +198,7 @@ export function Row({
             <Column verticalArrangement={{ spacedBy: 6 }}>
               {subtitle ? (
                 <ComposeRow verticalAlignment="center" horizontalArrangement={{ spacedBy: 6 }}>
-                  {subtitleDotColor ? <Box modifiers={[size(8, 8), clip(Shapes.Circle), backgroundModifier(fade(subtitleDotColor))]} /> : null}
+                  {subtitleDotColor ? <Box modifiers={[size(8, 8), clip(Shapes.Circle), backgroundModifier(fade(statusColor(subtitleDotColor, m, dark)))]} /> : null}
                   <Text color={emphasized ? fade(m.primary) : undefined} style={{ typography: 'bodyMedium' }}>
                     {subtitle}
                   </Text>

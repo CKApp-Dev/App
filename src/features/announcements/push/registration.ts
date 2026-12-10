@@ -50,18 +50,25 @@ function bounded<T>(promise: Promise<T>): Promise<T> {
   });
 }
 
+/**
+ * Shows the system's notification dialog unless it can no longer be asked,
+ * and says whether notifications are allowed. Also used on its own by the
+ * onboarding's notifications step, which then calls enable() or disable().
+ */
+export async function requestPushPermission(): Promise<boolean> {
+  await ensureChannel();
+  const existing = await Notifications.getPermissionsAsync();
+  if (!existing.canAskAgain) return permissionAllowed(existing);
+  return permissionAllowed(await Notifications.requestPermissionsAsync({
+    ios: { allowAlert: true, allowBadge: false, allowSound: true },
+  }));
+}
+
 export const pushController = createPushController({
   getState: usePushStore.getState,
   availability: pushAvailability,
   getPermission: async () => permissionAllowed(await Notifications.getPermissionsAsync()),
-  requestPermission: async () => {
-    await ensureChannel();
-    const existing = await Notifications.getPermissionsAsync();
-    if (!existing.canAskAgain) return permissionAllowed(existing);
-    return permissionAllowed(await Notifications.requestPermissionsAsync({
-      ios: { allowAlert: true, allowBadge: false, allowSound: true },
-    }));
-  },
+  requestPermission: requestPushPermission,
   getIdentity: async () => {
     const auth = await bounded(getDeviceAuth());
     if (!auth.currentUser || (Platform.OS !== 'ios' && Platform.OS !== 'android')) throw new Error('Device identity unavailable');
