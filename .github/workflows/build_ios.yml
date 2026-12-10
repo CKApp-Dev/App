@@ -79,7 +79,7 @@ jobs:
           BUILD_WIDGET_PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_WIDGET_PROVISION_PROFILE_BASE64 }}
           KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
         run: |
-          trap 'echo "::error::Signing setup stopped at: $BASH_COMMAND"' ERR
+          trap 'echo "::error::Signing setup stopped at: ${BASH_COMMAND%%$'"'"'\n'"'"'*}"' ERR
           if [[ -z "$BUILD_PROVISION_PROFILE_BASE64" || -z "$BUILD_WIDGET_PROVISION_PROFILE_BASE64" ]]; then
             echo '::error::Both BUILD_PROVISION_PROFILE_BASE64 (app) and BUILD_WIDGET_PROVISION_PROFILE_BASE64 (widget extension) are required. Create distribution profiles for both app identifiers with the shared App Group group.org.capacitor.quasar.ckapp.'
             exit 1
