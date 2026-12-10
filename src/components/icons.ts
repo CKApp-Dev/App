@@ -91,6 +91,8 @@ export const icons = {
   person: Icon.select({ ios: 'person.crop.circle', android: import('@expo/material-symbols/person.xml') }),
   verified: Icon.select({ ios: 'checkmark.shield', android: import('@expo/material-symbols/verified_user.xml') }),
   logout: Icon.select({ ios: 'rectangle.portrait.and.arrow.right', android: import('@expo/material-symbols/logout.xml') }),
+  // 學分保衛計算機.
+  calculator: Icon.select({ ios: 'plus.forwardslash.minus', android: import('@expo/material-symbols/calculate.xml') }),
   // 約開會.
   meeting: Icon.select({ ios: 'calendar.badge.clock', android: import('@expo/material-symbols/calendar_clock.xml') }),
   editCalendar: Icon.select({ ios: 'calendar.badge.checkmark', android: import('@expo/material-symbols/edit_calendar.xml') }),

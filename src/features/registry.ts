@@ -3,7 +3,7 @@ import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 /**
  * The tab bar: five fixed sections, in this order. Everything else lives
  * inside one of them: 熱食部 in 美食, and 校網, 交通, 建北特約, 校慶紀念品,
- * 選擇障礙小幫手, 建中卷王 and 約開會 in 校園. See docs/design/native-ui.md, "Navigation chrome".
+ * 選擇障礙小幫手, 建中卷王, 學分保衛計算機 and 約開會 in 校園. See docs/design/native-ui.md, "Navigation chrome".
  */
 export const TABS = [
   { name: 'home', label: '今天', sf: { default: 'sun.max', selected: 'sun.max.fill' }, md: 'light_mode' },
@@ -42,6 +42,7 @@ export const CAMPUS_SCREENS = [
   { name: 'study/join', title: '加入或建立群組' },
   { name: 'study/ranking', title: '全校今日排行' },
   { name: 'study/settings', title: '設定' },
+  { name: 'credit', title: '學分保衛計算機' },
   { name: 'meet/index', title: '約開會' },
   { name: 'meet/join', title: '加入或建立會議' },
   { name: 'meet/meeting', title: '會議' },

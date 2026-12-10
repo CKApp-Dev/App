@@ -1,6 +1,7 @@
 // 校園: everything that is not a daily tab. The newest 校網 announcements
 // (unread first, then pinned), then 交通 with the followed stations' numbers,
-// 建北特約, 校慶紀念品, 選擇障礙小幫手 and 建中卷王, each pushed in this tab's stack.
+// 建北特約, 校慶紀念品, 選擇障礙小幫手, 建中卷王 and 學分保衛計算機, each pushed
+// in this tab's stack.
 // Layout per docs/design/native-ui.md, "校園 (Campus)".
 import { router } from "expo-router";
 
@@ -177,6 +178,13 @@ export default function CampusScreen() {
             icon={icons.timer}
             accessory="chevron"
             onPress={() => router.push("/(tabs)/campus/study")}
+          />
+          <Row
+            title="學分保衛計算機"
+            subtitle="第三次定期考要考幾分才會及格"
+            icon={icons.calculator}
+            accessory="chevron"
+            onPress={() => router.push("/(tabs)/campus/credit")}
           />
           <Row
             title="約開會"

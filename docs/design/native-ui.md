@@ -94,7 +94,7 @@ unit-tested). Platform kit files must not contain feature logic.
   `src/features/registry.ts`; SF Symbols sun.max, tablecells, calendar,
   fork.knife, building.columns; Material Symbols light_mode, table_chart,
   calendar_month, restaurant, account_balance). 熱食部 lives in 美食; 校網,
-  交通, 建北特約, 校慶紀念品 and 選擇障礙小幫手 are pushed in 校園's stack. Nothing
+  交通, 建北特約, 校慶紀念品, 選擇障礙小幫手 and 學分保衛計算機 are pushed in 校園's stack. Nothing
   is user-configurable, so no section moves or disappears, and no More tab.
 - 設定 is a modal route with its own stack (`src/app/settings/`), opened from
   今天's class button (`201`) in the header; 關於 pushes inside it.
@@ -177,7 +177,7 @@ period in session is ringed as well as tinted).
 | `ToggleRow` | `Toggle` | `ListItem` + trailing `Switch` |
 | `PickerRow` (menu) | `Picker` + `pickerStyle('menu')`; options with colour dots `pickerStyle('inline')`, a row each with a coloured `circle.fill` (a menu would draw every dot in the tint) | `ExposedDropdownMenuBox` + read-only `OutlinedTextField`; colour dots before the options and the value |
 | `PickerRow` (segmented) | `Picker` + `pickerStyle('segmented')`, labels hidden | `SingleChoiceSegmentedButtonRow` |
-| `TextFieldRow` | `TextField` (vertical axis when multiline) | `OutlinedTextField` with label |
+| `TextFieldRow` | `TextField` (vertical axis when multiline); `keyboard` → `keyboardType` (`numeric` → number pad, `decimal` → decimal pad) | `OutlinedTextField` with label; `keyboard` → `keyboardOptions.keyboardType` (`number`, `decimal`) |
 | `DateRow` | `DatePicker displayedComponents={['date']}` (compact) | `ListItem` showing the date › `DatePickerDialog` |
 | `ButtonRow` | `Button` (role, systemImage); `prominent` → `borderedProminent` | `ListItem` clickable in primary/error colour; `prominent` → filled `Button` |
 | `TextBlock` | `Text`; `size: 'small'` → subheadline with 1.25× lines (`lineHeight`, iOS 26+, not at the accessibility sizes), `'title'` → large title, `brandMark` → the CK APP logo above it (`assets/images/logo.png` in an `RNHostView`, 144 × 110 pt) | `Text` bodyMedium; `small` → bodyMedium at 18sp lines, `title` → headlineLarge, `brandMark` → the logo as a Compose `Image` |
@@ -463,7 +463,19 @@ remote data.
 - Section "交通": `Row` YouBike 與捷運 with the first followed stations'
   numbers (`建中東側門 借 7 · 還 41`; counts until loaded) → 交通.
 - Section "學生福利": `Row`s 建北特約 (合作店家優惠), 校慶紀念品. Section "工具":
+  建中卷王, 學分保衛計算機 (`plus.forwardslash.minus` / `calculate`), 約開會,
   選擇障礙小幫手. All prominent headers.
+
+### 學分保衛計算機 (Credit)
+- Section "目前成績": `TextFieldRow`s 第一次定期考, 第二次定期考, 平時成績
+  (`keyboard: 'decimal'`, placeholder 0 到 100); footer the weighting
+  (20% / 20% / 40% / 20%, 60 分及格), or which field is not a 0–100 score.
+- Once all three are valid, Section "第三次定期考": a large `TextBlock`
+  (至少要考 57.4 分 / 考 0 分也會及格; when even 100 is not enough, 補考見 if
+  that best grade is 40 to under 60, with the score that keeps it at 40, or
+  重補修見 under 40) and a secondary one with the points earned so far.
+  Updates as the student types; no button. The needed scores are rounded up
+  and the points earned down (`src/features/credit/model.ts`).
 
 ### 建北特約 (Promo), 選擇障礙小幫手 (Help), 關於 (About), 設定 (Settings)
 - Promo: Section "建北特約" `TextBlock`s; Section "尋找特約店家" link `Row`s with

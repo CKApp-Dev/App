@@ -250,11 +250,12 @@ export interface TextFieldRowProps {
   placeholder?: string;
   multiline?: boolean;
   /**
-   * code: a one-time code, e.g. an emailed 驗證碼: the number pad, and on iOS
-   * the keyboard offers the code from Mail or Messages (textContentType
-   * oneTimeCode).
+   * numeric: the number pad, whole numbers only on iOS. decimal: the number
+   * pad with a decimal point, e.g. a score like 85.5. code: a one-time code,
+   * e.g. an emailed 驗證碼: the number pad, and on iOS the keyboard offers the
+   * code from Mail or Messages (textContentType oneTimeCode).
    */
-  keyboard?: 'default' | 'url' | 'email' | 'numeric' | 'code';
+  keyboard?: 'default' | 'url' | 'email' | 'numeric' | 'decimal' | 'code';
   autoFocus?: boolean;
   maxLength?: number;
 }
