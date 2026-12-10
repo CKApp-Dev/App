@@ -21,7 +21,7 @@ interface SettingsState {
   homeWidgets: HomeWidgets;
   /** 行事曆 shows only the school events for the user's grade (and for everyone). */
   calendarGradeOnly: boolean;
-  /** The welcome screen (你是哪一班？) has been answered or skipped. */
+  /** The onboarding (/welcome: the tour, 你是哪一班？, notifications) has been finished or skipped. */
   welcomed: boolean;
   setHomeWidget: (key: keyof HomeWidgets, value: boolean) => void;
   setCalendarGradeOnly: (value: boolean) => void;
@@ -47,8 +47,8 @@ const initialState = () => ({
 // store's own key: a user who never changed a setting has no ck.settings
 // (persist writes only on set) but does have the ck.schedule the timetable
 // autofill saved, and the legacy import tells fresh from upgrade the same
-// way. The welcome screen saves welcomed=false as soon as it shows
-// (src/features/welcome/screen.tsx), so flag-less storage is never an
+// way. The onboarding saves welcomed=false as soon as it shows
+// (src/features/welcome/onboarding.tsx), so flag-less storage is never an
 // install that was killed while the question was still up.
 export const useSettingsStore = create<SettingsState>()(
   persist(

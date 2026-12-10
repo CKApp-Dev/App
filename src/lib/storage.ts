@@ -9,7 +9,7 @@ import 'expo-sqlite/localStorage/install';
 import { createJSONStorage, type StateStorage } from 'zustand/middleware';
 
 /** The keys the zustand stores persist under (each store's `persist` name). */
-export const STORE_KEYS = ['ck.settings', 'ck.schedule', 'ck.todo', 'ck.news', 'ck.food', 'ck.transport'] as const;
+export const STORE_KEYS = ['ck.settings', 'ck.schedule', 'ck.todo', 'ck.news', 'ck.food', 'ck.transport', 'ck.study'] as const;
 
 // Read while this module first loads. Every store imports persistStorage from
 // here, so this runs before any of them hydrates or writes, and later writes

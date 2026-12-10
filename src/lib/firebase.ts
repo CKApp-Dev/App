@@ -3,6 +3,7 @@ import { getApp, getApps, initializeApp, type FirebaseApp, type FirebaseOptions 
 import * as FirebaseAuth from 'firebase/auth';
 import { initializeAuth, signInAnonymously, type Auth, type Persistence } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
+import { getFunctions, type Functions } from 'firebase/functions';
 
 // Installs the same SQLite-backed localStorage the other app stores use.
 import '@/lib/storage';
@@ -51,4 +52,13 @@ export function getDeviceAuth(): Promise<Auth> {
     return auth;
   })().catch((error: unknown) => { deviceAuth = undefined; throw error; });
   return deviceAuth;
+}
+
+let functions: Functions | undefined;
+
+/** 建中卷王's callable functions (CK-App-Admin firebase/students), in Taiwan. */
+export function getStudyFunctions(): Functions | null {
+  const firebase = getFirebaseClient();
+  if (!firebase) return null;
+  return functions ??= getFunctions(firebase.app, 'asia-east1');
 }

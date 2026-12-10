@@ -2,8 +2,8 @@ import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 
 /**
  * The tab bar: five fixed sections, in this order. Everything else lives
- * inside one of them: 熱食部 in 美食, and 校網, 交通, 建北特約, 校慶紀念品 and
- * 選擇障礙小幫手 in 校園. See docs/design/native-ui.md, "Navigation chrome".
+ * inside one of them: 熱食部 in 美食, and 校網, 交通, 建北特約, 校慶紀念品,
+ * 選擇障礙小幫手, 建中卷王 and 約開會 in 校園. See docs/design/native-ui.md, "Navigation chrome".
  */
 export const TABS = [
   { name: 'home', label: '今天', sf: { default: 'sun.max', selected: 'sun.max.fill' }, md: 'light_mode' },
@@ -35,4 +35,14 @@ export const CAMPUS_SCREENS = [
   { name: 'souvenir', title: '校慶紀念品' },
   { name: 'tickets', title: '建中舞會門票' },
   { name: 'help', title: '選擇障礙小幫手' },
+  { name: 'study/index', title: '建中卷王' },
+  { name: 'study/verify', title: '學生驗證' },
+  { name: 'study/profile', title: '個人資料' },
+  { name: 'study/group', title: '讀書群組' },
+  { name: 'study/join', title: '加入或建立群組' },
+  { name: 'study/ranking', title: '全校今日排行' },
+  { name: 'study/settings', title: '設定' },
+  { name: 'meet/index', title: '約開會' },
+  { name: 'meet/join', title: '加入或建立會議' },
+  { name: 'meet/meeting', title: '會議' },
 ] as const;

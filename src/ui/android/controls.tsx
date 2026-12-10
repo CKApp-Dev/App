@@ -186,6 +186,8 @@ const KEYBOARD_TYPES: Record<NonNullable<TextFieldRowProps['keyboard']>, TextFie
   url: 'uri',
   email: 'email',
   numeric: 'number',
+  // Compose's autofill for codes is not exposed by @expo/ui; the number pad still helps.
+  code: 'number',
 };
 
 export function TextFieldRow({

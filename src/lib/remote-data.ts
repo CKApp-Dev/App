@@ -1,6 +1,7 @@
-// Every data set the app reads -- class schedules, restaurant listings, the
-// term 行事曆, cafeteria menus -- lives in the companion Data repo, so
-// correcting it never needs an app release.
+// Every data set the app reads -- class schedules, restaurant listings,
+// cafeteria menus -- lives in the companion Data repo, so correcting it never
+// needs an app release. (The term 行事曆 is published from the admin website
+// instead; see src/features/todo/use-school-events.ts.)
 //
 // The cost of that is a network dependency, which a local cache covers: each
 // successful fetch is stored, screens render the cached copy immediately, and
@@ -17,7 +18,7 @@ const CACHE_PREFIX = 'dataCache:';
 const TIMEOUT_MS = 8000;
 
 /** How long a fetched data file counts as fresh before it is refetched. */
-const FRESH_FOR_MS = 60 * 60 * 1000;
+export const FRESH_FOR_MS = 60 * 60 * 1000;
 
 export type Validator<T> = (data: unknown) => data is T;
 

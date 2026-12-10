@@ -9,6 +9,7 @@ import {
   getWeekNumber,
   getWeekParity,
   isGradeFile,
+  pickPublishedSchedule,
   setDraftRotating,
   subjectFor,
   type CellDraft,
@@ -146,5 +147,58 @@ describe('schedule editor cells', () => {
       expect(cellFromDraft(reopened)).toEqual(cell);
       expect(reopened.rotating).toBe(edit.rotating);
     }
+  });
+});
+
+describe('the 課表 published on the admin website', () => {
+  const bell = ['08:10-09:00', '09:10-10:00', '10:10-11:00', '11:10-12:00', '13:00-13:50', '14:00-14:50', '15:10-16:00', '16:10-17:00']
+    .map((time, index) => ({ period: index + 1, time }));
+  const day = (first: unknown = '國文') => [first, '', '', '', '', '', '', ''];
+  const term = (status: string, overrides: Record<string, unknown> = {}) => ({
+    term: '115學年度第2學期', status, semesterStart: '2027-02-11', semesterEnd: '2027-06-30', periods: bell, source: '',
+    classes: [
+      { id: '101', schedule: { monday: day(), tuesday: day({ odd: '化學', even: '物理' }), wednesday: day(), thursday: day(), friday: day() } },
+      { id: '201', schedule: { monday: day('數學'), tuesday: day(), wednesday: day(), thursday: day(), friday: day() } },
+    ],
+    createdAt: { seconds: 1 }, updatedAt: { seconds: 2 }, createdBy: 'admin', updatedBy: 'admin',
+    ...overrides,
+  });
+
+  test('becomes one grade file holding every class', () => {
+    const file = pickPublishedSchedule([{ id: '115-2', data: term('published') }]);
+    expect(file).toEqual({ academic_year: '115學年度第2學期', semester_start: '2027-02-11', periods: bell, classes: term('published').classes });
+    expect(isGradeFile(file)).toBe(true);
+    const timetables = buildTimetables([file!]);
+    expect(timetables?.classIds).toEqual(['101', '201']);
+    expect(timetables?.semesterStart).toBe('2027-02-11');
+    expect(timetables?.academicYear).toBe('115學年度第2學期');
+    expect(timetables?.periods[4]).toEqual({ name: '五', start: '13:00', end: '13:50' });
+    expect(timetables?.byClass['101'][0].Tuesday).toEqual({ subject: '化學', alternating: { odd: '化學', even: '物理' } });
+    expect(timetables?.byClass['201'][0].Monday).toEqual({ subject: '數學' });
+  });
+
+  test('is cached as plain JSON, without the document timestamps', () => {
+    const file = pickPublishedSchedule([{ id: '115-2', data: term('published') }]);
+    expect(JSON.parse(JSON.stringify(file))).toEqual(file);
+    expect(Object.keys(file!)).toEqual(['academic_year', 'semester_start', 'periods', 'classes']);
+  });
+
+  test('takes the newest published term and ignores drafts and stray documents', () => {
+    expect(pickPublishedSchedule([])).toBeNull();
+    expect(pickPublishedSchedule([{ id: '115-2', data: term('draft') }])).toBeNull();
+    expect(pickPublishedSchedule([{ id: 'current', data: term('published') }])).toBeNull();
+    expect(pickPublishedSchedule([{ id: '115-2', data: null }])).toBeNull();
+    const older = term('published', { term: '115學年度第1學期' });
+    expect(pickPublishedSchedule([{ id: '115-1', data: older }, { id: '115-2', data: term('published') }])?.academic_year).toBe('115學年度第2學期');
+    expect(pickPublishedSchedule([{ id: '115-2', data: term('published') }, { id: '115-1', data: older }])?.academic_year).toBe('115學年度第2學期');
+  });
+
+  test('leaves out a malformed class but not the term; a broken bell schedule hides the term', () => {
+    const data = term('published');
+    const withBad = { ...data, classes: [...data.classes, { id: 'x', schedule: {} }, { id: '301', schedule: { monday: [3] } }] };
+    expect(pickPublishedSchedule([{ id: '115-2', data: withBad }])?.classes.map((entry) => entry.id)).toEqual(['101', '201']);
+    expect(pickPublishedSchedule([{ id: '115-2', data: term('published', { periods: 'x' }) }])).toBeNull();
+    expect(pickPublishedSchedule([{ id: '115-2', data: term('published', { classes: [] }) }])).toBeNull();
+    expect(pickPublishedSchedule([{ id: '115-2', data: term('published', { semesterStart: '2027/02/11' }) }])).toBeNull();
   });
 });

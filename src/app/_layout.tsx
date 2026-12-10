@@ -7,9 +7,11 @@ import { useColorScheme } from 'react-native';
 
 import { LegacyImporter } from '@/features/legacy-import/legacy-importer';
 import { NotificationRuntime } from '@/features/announcements/push';
+import { StudyRuntime } from '@/features/study/runtime';
 import { isAttemptingLegacyImport, startLegacyImport } from '@/features/legacy-import/session';
 import { queryClient } from '@/lib/query-client';
 import { useStackScreenOptions } from '@/navigation/stack-options';
+import { useInitializeDayWidgets } from '@/widgets/use-day-widgets';
 import { useInitializeNowWidget } from '@/widgets/use-now-widget';
 
 void SplashScreen.preventAutoHideAsync();
@@ -25,6 +27,7 @@ export const unstable_settings = { anchor: '(tabs)' };
 
 export default function RootLayout() {
   useInitializeNowWidget();
+  useInitializeDayWidgets();
   const colorScheme = useColorScheme();
   const options = useStackScreenOptions();
   // Read at mount: the attempt may have ended while an earlier mount was up.
@@ -48,7 +51,7 @@ export default function RootLayout() {
         <Stack screenOptions={options}>
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          {/* 你是哪一班？ on a new install: full screen, left only by answering or skipping. */}
+          {/* The onboarding on a new install: full screen, left only by finishing or skipping (welcome/_layout.tsx). */}
           <Stack.Screen name="welcome" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
           {/* A sheet with its own stack (settings/_layout.tsx), so its header is that stack's. */}
           <Stack.Screen name="settings" options={{ presentation: 'modal', headerShown: false }} />
@@ -56,6 +59,7 @@ export default function RootLayout() {
           <Stack.Screen name="todo-editor" options={{ presentation: 'modal', title: '待辦事項' }} />
           <Stack.Screen name="schedule-editor" options={{ presentation: 'modal', title: '編輯課程' }} />
           <Stack.Screen name="schedule-day" options={{ title: '每日課表' }} />
+          <Stack.Screen name="meet-editor" options={{ presentation: 'modal', title: '會議' }} />
           <Stack.Screen name="categories" options={{ presentation: 'modal', title: '類別管理' }} />
           <Stack.Screen name="youbike-picker" options={{ presentation: 'modal', title: '新增 YouBike 站點' }} />
           <Stack.Screen name="metro-picker" options={{ presentation: 'modal', title: '新增捷運車站' }} />
@@ -66,6 +70,7 @@ export default function RootLayout() {
           <Stack.Screen name="announcements/[id]" options={{ title: '公告內容' }} />
         </Stack>
         <NotificationRuntime />
+        <StudyRuntime />
       </ThemeProvider>
     </QueryClientProvider>}
     {reading && <LegacyImporter onSplashOver={splashOver} onSettled={settled} />}

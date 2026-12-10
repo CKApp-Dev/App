@@ -54,6 +54,7 @@ import type {
   RowMark,
   RowProps,
   RowToggle,
+  StatusColor,
   ToggleRowProps,
 } from '../types';
 import {
@@ -168,7 +169,7 @@ export function Row({
         {subtitle ? (
           <HStack spacing={6} alignment="center">
             {subtitleDotColor ? (
-              <Circle modifiers={[foregroundStyle(subtitleDotColor), frame({ width: 8, height: 8 })]} />
+              <Circle modifiers={[foregroundStyle(statusColor(subtitleDotColor)), frame({ width: 8, height: 8 })]} />
             ) : null}
             <Text modifiers={[font({ textStyle: 'subheadline' }), subtitleStyle, monospacedDigit()]}>{subtitle}</Text>
           </HStack>
@@ -356,6 +357,7 @@ export function ToggleRow({ label, subtitle, icon, value, onValueChange, disable
  * borderedProminent button, floating on the background in a plain Section.
  */
 export function ButtonRow({ label, icon, role = 'default', prominent = false, disabled = false, onPress }: ButtonRowProps) {
+  const palette = usePalette();
   const plain = useIsPlainSection();
   const chrome = useRowChrome({ flushInPlain: prominent });
   const symbol = sf(icon);
@@ -374,6 +376,11 @@ export function ButtonRow({ label, icon, role = 'default', prominent = false, di
   }
 
   const fill = frame({ maxWidth: Infinity });
+  // SwiftUI labels a tinted borderedProminent button in white, which reads on
+  // the light navy (11.4:1) but not on the lighter dark-mode tint (2.2:1):
+  // onTint is navy there (7.7:1). The destructive red and the disabled grey
+  // keep the system's own label colours.
+  const labelColor = !disabled && role !== 'destructive' ? [foregroundStyle(palette.onTint)] : [];
   return (
     <Button
       role={swiftRole}
@@ -388,15 +395,22 @@ export function ButtonRow({ label, icon, role = 'default', prominent = false, di
         ...chrome,
       ]}>
       {symbol ? (
-        <Label title={label} systemImage={symbol} modifiers={[fill]} />
+        <Label title={label} systemImage={symbol} modifiers={[fill, ...labelColor]} />
       ) : (
-        <Text modifiers={[fill, font({ textStyle: 'body', weight: 'semibold' })]}>{label}</Text>
+        <Text modifiers={[fill, font({ textStyle: 'body', weight: 'semibold' }), ...labelColor]}>{label}</Text>
       )}
     </Button>
   );
 }
 
 // MARK: - Row parts
+
+/** A hex colour as is; a StatusColor as the iOS system colour it names. */
+function statusColor(color: HexColor | StatusColor) {
+  if (color === 'positive') return PlatformColor('systemGreen');
+  if (color === 'neutral') return PlatformColor('systemGray');
+  return color;
+}
 
 /** The leading column's width for dots and glyphs: CheckRow's circle, so titles line up in mixed lists. */
 const LEADING_COLUMN = 24;

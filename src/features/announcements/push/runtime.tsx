@@ -3,6 +3,8 @@ import { usePathname, useRootNavigationState, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { useSettingsStore } from '@/store/settings';
+
 import { pushAvailability, pushController } from './registration';
 import { usePushStore } from './store';
 import { announcementIdFromData, type NativePushToken } from './types';
@@ -23,6 +25,10 @@ export function NotificationRuntime() {
   const navigation = useRootNavigationState();
   const pathname = usePathname();
   const [pendingResponse, setPendingResponse] = useState<Notifications.NotificationResponse | null>(null);
+  // The onboarding (src/features/welcome) says what notifications are for
+  // and asks itself, so nothing starts while it is up: finished or skipped,
+  // welcomed turns true and the effect below starts as on any other launch.
+  const welcomed = useSettingsStore((state) => state.welcomed);
 
   useEffect(() => {
     let mounted = true;
@@ -34,11 +40,8 @@ export function NotificationRuntime() {
       }
     });
     const appState = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void pushController.start();
+      if (state === 'active' && useSettingsStore.getState().welcomed) void pushController.start();
     });
-    // Request the new-install permission once the app is visible. Background
-    // launches wait for the next active event before showing the OS dialog.
-    if (AppState.currentState === 'active') void pushController.start();
     // A response listener alone misses taps that launch a terminated app.
     void Notifications.getLastNotificationResponseAsync().then((value) => {
       if (mounted && value) setPendingResponse((current) => current ?? value);
@@ -50,6 +53,14 @@ export function NotificationRuntime() {
       appState.remove();
     };
   }, []);
+
+  useEffect(() => {
+    if (!welcomed || pushAvailability() === 'unsupported') return;
+    // Request the new-install permission once the app is visible and the
+    // onboarding is over. Background launches wait for the next active event
+    // before showing the OS dialog.
+    if (AppState.currentState === 'active') void pushController.start();
+  }, [welcomed]);
 
   useEffect(() => {
     // The index route redirects to Home/onboarding. Wait for that redirect so

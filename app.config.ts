@@ -14,9 +14,9 @@ import expoProject from './config/expo-project.json';
 const version = process.env.APP_VERSION || pkg.version;
 const buildNumber = process.env.BUILD_NUMBER || '1';
 
-// The 現在 widget (src/widgets/) adds a widget extension target and an App
-// Group (group.<bundle id>) to the iOS app. Include it in normal builds so
-// iPhone users can find CK APP in the widget gallery. ENABLE_WIDGETS=0 is a
+// The widgets (src/widgets/: 現在, 課表, 熱食部) add a widget extension target
+// and an App Group (group.<bundle id>) to the iOS app. Include them in normal
+// builds so iPhone users can find CK APP in the widget gallery. ENABLE_WIDGETS=0 is a
 // local opt-out for signing setups without App Groups; release CI signs both
 // the app and extension. See docs/design/native-ui.md, "Widgets".
 const widgets = process.env.ENABLE_WIDGETS !== '0';
@@ -73,6 +73,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     'expo-router',
     './plugins/with-android-debug-identity',
+    './plugins/with-ios-pod-deployment-target',
     [
       'expo-splash-screen',
       {
@@ -109,6 +110,24 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
                   description: '現在這一節、下課倒數和接下來的課。',
                   ios: {
                     supportedFamilies: ['systemSmall', 'systemMedium', 'accessoryRectangular', 'accessoryInline'],
+                    contentMarginsDisabled: false,
+                  },
+                },
+                {
+                  name: 'ScheduleWidget',
+                  displayName: '課表',
+                  description: '今天的課，放學後換成下一個上課日。',
+                  ios: {
+                    supportedFamilies: ['systemSmall', 'systemMedium', 'systemLarge'],
+                    contentMarginsDisabled: false,
+                  },
+                },
+                {
+                  name: 'MenuWidget',
+                  displayName: '熱食部',
+                  description: '今天熱食部的菜單，午餐後換成下一個上課日。',
+                  ios: {
+                    supportedFamilies: ['systemSmall', 'systemMedium', 'systemLarge'],
                     contentMarginsDisabled: false,
                   },
                 },

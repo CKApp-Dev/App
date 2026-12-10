@@ -23,6 +23,12 @@ Usage:
     python tools/convert_calendar_pdf.py <calendar.pdf> -o src/data/calendar/115-1.json
 
 Requires pypdf (pip install pypdf).
+
+The admin website's 行事曆 page (CK-App-Admin, src/calendar-pdf.ts) now does
+this in the browser and publishes the result to the app, finding the column
+edges and the term from the PDF instead of the constants below. It ports the
+重要行事 half of this script; change the two together. This script's JSON can
+still be imported there.
 """
 
 import argparse
