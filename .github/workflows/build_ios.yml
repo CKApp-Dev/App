@@ -80,6 +80,7 @@ jobs:
           BUILD_WIDGET_PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_WIDGET_PROVISION_PROFILE_BASE64 }}
           KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
         run: |
+          trap 'echo "::error::Signing setup stopped at: $BASH_COMMAND"' ERR
           if [[ -z "$BUILD_PROVISION_PROFILE_BASE64" || -z "$BUILD_WIDGET_PROVISION_PROFILE_BASE64" ]]; then
             echo '::error::Both BUILD_PROVISION_PROFILE_BASE64 (app) and BUILD_WIDGET_PROVISION_PROFILE_BASE64 (widget extension) are required. Create distribution profiles for both app identifiers with the shared App Group group.org.capacitor.quasar.ckapp.'
             exit 1
@@ -95,6 +96,7 @@ jobs:
           security cms -D -i "$WIDGET_PROFILE_PATH" > "$RUNNER_TEMP/widget-profile.plist"
           python3 <<'PY'
           import os, pathlib, plistlib, re, shutil
+          from datetime import datetime, timezone
 
           team_id = os.environ['IOS_TEAM_ID']
           app_id = 'org.capacitor.quasar.ckapp'
@@ -127,6 +129,9 @@ jobs:
               profile_uuid = profile.get('UUID', '')
               if not re.fullmatch(r'[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}', profile_uuid):
                   fail('The profile is missing a valid UUID.')
+              expires = profile.get('ExpirationDate')
+              if expires is None or expires <= datetime.now(timezone.utc).replace(tzinfo=None):
+                  fail(f'The profile expired on {expires:%Y-%m-%d}.' if expires else 'The profile has no expiration date.')
               validated.append((profile_uuid, profile_name, environment_name))
 
           profile_directory = pathlib.Path.home() / 'Library/MobileDevice/Provisioning Profiles'
@@ -143,7 +148,24 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH" > /dev/null
           security list-keychains -d user -s "$KEYCHAIN_PATH"
           SIGNING_IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | awk '/Apple Distribution|iPhone Distribution/ { print $2; exit }')"
-          test -n "$SIGNING_IDENTITY"
+          if [[ -z "$SIGNING_IDENTITY" ]]; then
+            echo 'Signing identities in BUILD_CERTIFICATE_BASE64, including invalid ones:'
+            security find-identity -p codesigning "$KEYCHAIN_PATH" || true
+            security find-certificate -a -c Distribution -p "$KEYCHAIN_PATH" | openssl x509 -noout -subject -enddate || true
+            echo '::error::BUILD_CERTIFICATE_BASE64 holds no valid Apple Distribution identity (CSSMERR_TP_CERT_EXPIRED or CSSMERR_TP_CERT_REVOKED above names the reason). Create a new Apple Distribution certificate, export it with its private key as .p12, regenerate both provisioning profiles with it, and update BUILD_CERTIFICATE_BASE64, P12_PASSWORD, BUILD_PROVISION_PROFILE_BASE64 and BUILD_WIDGET_PROVISION_PROFILE_BASE64.'
+            exit 1
+          fi
+          SIGNING_IDENTITY="$SIGNING_IDENTITY" python3 <<'PY'
+          import hashlib, os, pathlib, plistlib
+
+          runner_temp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          identity = os.environ['SIGNING_IDENTITY'].upper()
+          for secret_name, plist_name in (('BUILD_PROVISION_PROFILE_BASE64', 'profile.plist'), ('BUILD_WIDGET_PROVISION_PROFILE_BASE64', 'widget-profile.plist')):
+              with (runner_temp / plist_name).open('rb') as profile_file:
+                  certificates = plistlib.load(profile_file).get('DeveloperCertificates', [])
+              if identity not in {hashlib.sha1(certificate).hexdigest().upper() for certificate in certificates}:
+                  raise SystemExit(f'::error::{secret_name}: The profile does not include the certificate in BUILD_CERTIFICATE_BASE64. Regenerate it with that certificate and update this repository secret.')
+          PY
           echo "IOS_SIGNING_IDENTITY=$SIGNING_IDENTITY" >> "$GITHUB_ENV"
 
       - name: Configure app signing and export options
