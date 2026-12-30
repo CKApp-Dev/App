@@ -19,7 +19,7 @@ const TONE_OPTIONS = TONES.map(({ id, label }) => ({ value: id, label }));
 const PAPER_HINTS: Partial<Record<Note['paper'], string>> = {
   cornell: '左邊寫關鍵字，右邊寫筆記，下面寫總結，適合考前複習。',
   mistakes: '抄下題目、你的答案和正確解法，記下為什麼錯。',
-  vocab: '單字、詞性、中文意思和例句，搭配遮字膠帶就能自己考自己。',
+  vocab: '單字、詞性、意思和例句，搭配遮字膠帶就能自己考自己。',
   essay: '直式稿紙，每行 25 字、每頁 500 字，練習作文用。',
 };
 

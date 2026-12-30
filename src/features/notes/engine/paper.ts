@@ -114,7 +114,7 @@ function vocab(ctx: Context, colors: ToneColors, w: number, h: number) {
     [MARGIN, top + row, right, top + row],
   ]);
   box(ctx, colors, MARGIN, top, right - MARGIN, rows * row);
-  ['單字', '詞性', '中文意思', '例句'].forEach((text, i) => label(ctx, colors, text, columns[i] + 12, top + 26));
+  ['單字', '詞性', '意思', '例句'].forEach((text, i) => label(ctx, colors, text, columns[i] + 12, top + 26));
 }
 
 /** 作文稿紙: 20 columns of 25 characters, written top to bottom from the right. */
