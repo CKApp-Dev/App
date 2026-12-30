@@ -111,13 +111,27 @@ export async function loadHtml(module: number): Promise<string> {
   return new File(asset.localUri).text();
 }
 
-/** Keeps a public note's cover in the cache and returns its URI. A public copy never changes, so once is enough. */
+const publicCovers = () => new Directory(Paths.cache, 'public-notes');
+
+/** Public notes whose covers are in the cache, so the server need not send them again. */
+export function cachedCovers(): string[] {
+  try {
+    const folder = publicCovers();
+    return folder.exists ? folder.list().map((file) => file.name.replace(/\.jpg$/, '')) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Where a public note's cover is, saving `base64` ('' when the server left it out). A public copy never changes, so once is enough. */
 export function publicCover(shareId: string, base64: string): string | undefined {
   try {
-    const folder = new Directory(Paths.cache, 'public-notes');
-    if (!folder.exists) folder.create({ intermediates: true, idempotent: true });
+    const folder = publicCovers();
     const file = new File(folder, `${shareId}.jpg`);
-    if (!file.exists) file.write(base64, { encoding: 'base64' });
+    if (file.exists) return file.uri;
+    if (!base64) return undefined;
+    if (!folder.exists) folder.create({ intermediates: true, idempotent: true });
+    file.write(base64, { encoding: 'base64' });
     return file.uri;
   } catch {
     // No room: the list does without the picture.

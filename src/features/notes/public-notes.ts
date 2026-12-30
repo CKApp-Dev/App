@@ -6,7 +6,7 @@ import { call } from '@/features/study/api';
 import { queryClient } from '@/lib/query-client';
 import { useNotesStore } from '@/store/notes';
 
-import { publicCover } from './files';
+import { cachedCovers, publicCover } from './files';
 import { newId, type NoteItem, type NotePage } from './model';
 import { download } from './share';
 import type { SharedNote } from './share-bundle';
@@ -47,7 +47,7 @@ type Raw = Omit<PublicNote, 'cover'> & { cover: string };
 
 /** The cover comes in base64; a row shows a file. */
 function readNote({ cover, ...note }: Raw): PublicNote {
-  return { ...note, cover: cover ? publicCover(note.shareId, cover) : undefined };
+  return { ...note, cover: publicCover(note.shareId, cover) };
 }
 
 async function fetchPage(filter: PublicFilter, before: number | null): Promise<PublicPage> {
@@ -56,6 +56,8 @@ async function fetchPage(filter: PublicFilter, before: number | null): Promise<P
     ...(filter.kind === 'mine' ? { mine: true } : null),
     ...(filter.kind === 'subject' ? { subject: filter.subject } : null),
     ...(before ? { before } : null),
+    // Covers are most of a list's traffic, which is billed. The server takes 500 at most.
+    have: cachedCovers().slice(-500),
   });
   if (filter.kind === 'mine') {
     // Taken down elsewhere: on another phone, or with the account.
@@ -75,7 +77,8 @@ export function usePublicNotes(filter: PublicFilter, enabled = true) {
     queryFn: ({ pageParam }) => fetchPage(filter, pageParam),
     initialPageParam: null as number | null,
     getNextPageParam: (page) => page.next,
-    staleTime: 60_000,
+    // Each load is billed; pulling down, or changing something, loads again.
+    staleTime: 5 * 60_000,
     enabled,
   });
 }

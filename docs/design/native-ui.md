@@ -544,6 +544,8 @@ pages and reports edits.
   the licence. A copy cannot be published or shared by code, as the licence does
   not cover changed versions, and its PDF has the author and licence in the title.
   A note received by code cannot be published either.
+- To keep the server cheap, a public note is at most 6.4 MB, the list is kept for
+  five minutes, and covers already on the phone are not downloaded again.
 - 檢舉 (`/note-report`, modal): a reason, an optional 200 characters, and a
   switch to hide the author too. Three students' reports hide a note from
   everyone but its author until an admin looks (CK-App-Admin
