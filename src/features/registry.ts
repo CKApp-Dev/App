@@ -43,6 +43,7 @@ export const CAMPUS_SCREENS = [
   { name: 'study/ranking', title: '全校今日排行' },
   { name: 'study/settings', title: '設定' },
   { name: 'notes/index', title: '筆記' },
+  { name: 'notes/folder', title: '資料夾' },
   { name: 'notes/deleted', title: '最近刪除' },
   { name: 'credit', title: '學分保衛計算機' },
   { name: 'meet/index', title: '約開會' },

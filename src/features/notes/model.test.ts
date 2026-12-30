@@ -2,26 +2,29 @@ import { describe, expect, test } from '@jest/globals';
 
 import {
   applyPatch,
+  coverKey,
   cleanShareCode,
   defaultTitle,
   diffItems,
   expiredNotes,
   exportFileName,
   formatEdited,
+  folderProblem,
   libraryNotes,
   liveShare,
+  nextCover,
+  noteFolders,
   newId,
   pageText,
   pdfTitle,
   searchNotes,
   shareDaysLeft,
-  subjectsInUse,
   trashDaysLeft,
   uniqueTitle,
   type Note,
   type NoteItem,
 } from './model';
-import { INK_COLORS } from './palette';
+import { COVER_COLORS, INK_COLORS } from './palette';
 import { TONE_COLORS } from './engine/paper';
 
 const DAY = 86_400_000;
@@ -110,7 +113,10 @@ describe('the library', () => {
 
   test('subjects follow the timetable, then others, then none', () => {
     const notes = ['', '社團', '物理', '國文'].map((subject, i) => note(String(i), { subject }));
-    expect(subjectsInUse(notes, ['國文', '數學', '物理'])).toEqual(['國文', '物理', '社團', '']);
+    const names = (made: string[]) => noteFolders(notes, ['國文', '數學', '物理'], made).map(({ name }) => name);
+    expect(names([])).toEqual(['國文', '物理', '社團', '']);
+    // The student's own come after the timetable's, empty ones too.
+    expect(names(['段考複習', '數學'])).toEqual(['國文', '數學', '物理', '段考複習', '社團', '']);
   });
 
   test('typed text is what a page can be searched by', () => {
@@ -139,6 +145,36 @@ test('a note is shared until its code expires', () => {
   expect(liveShare(note('a'), 0)).toBeNull();
 });
 
+test('a folder needs a name no other one has', () => {
+  const folders = [{ name: '數學' }, { name: '' }];
+  expect(folderProblem('段考複習', folders)).toBeNull();
+  for (const name of ['', '數學', '其他']) expect(folderProblem(name, folders)).not.toBeNull();
+});
+
+test('a cover is drawn again when the note changes, and not over and over when it fails', () => {
+  const page = { id: 'p', paper: 'grid', w: 800, h: 1131 } as const;
+  const old = note('a', { pages: [page] });
+  const done = { ...old, cover: { asset: 'c.jpg', key: coverKey(old) } };
+  expect(nextCover([note('empty', { pages: [] }), done, old], [])).toBe(old);
+  expect(nextCover([done], [])).toBeUndefined();
+  for (const changed of [{ ...done, updatedAt: done.updatedAt + 1 }, { ...done, tone: 'dark' as const }, { ...done, pages: [{ ...page, id: 'q' }] }]) {
+    expect(nextCover([changed], [])).toBe(changed);
+    expect(nextCover([changed], [coverKey(changed)])).toBeUndefined();
+  }
+  // Its name, folder and pin are not in the picture.
+  expect(nextCover([{ ...done, title: 'b', subject: '物理', pinned: true }], [])).toBeUndefined();
+});
+
+test('a chosen cover changes with what it shows, not with what is written', () => {
+  const base = note('a', { pages: [{ id: 'p', paper: 'grid', w: 800, h: 1131 }] });
+  const design = { ...base, coverStyle: { kind: 'design', pattern: 'band', color: '#03328D' } as const };
+  const photo = { ...base, coverStyle: { kind: 'photo', asset: 'x.jpg' } as const };
+  expect(new Set([base, design, photo].map(coverKey)).size).toBe(3);
+  for (const chosen of [design, photo]) expect(coverKey({ ...chosen, updatedAt: 9 })).toBe(coverKey(chosen));
+  expect(coverKey({ ...design, title: 'b' })).not.toBe(coverKey(design));
+  expect(coverKey({ ...design, subject: 'b' })).not.toBe(coverKey(design));
+});
+
 /** WCAG contrast between two #RRGGBB colours. */
 function contrast(a: string, b: string): number {
   const [x, y] = [a, b].map((color) => {
@@ -153,4 +189,8 @@ function contrast(a: string, b: string): number {
 
 test.each(Object.entries(TONE_COLORS))('every ink is readable on %s paper', (_tone, colors) => {
   for (const { value } of INK_COLORS) expect(contrast(value === 'ink' ? colors.ink : value, colors.paper)).toBeGreaterThanOrEqual(3);
+});
+
+test('the words on a cover are readable on its white label', () => {
+  for (const { value } of COVER_COLORS) expect(contrast(value, '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
 });

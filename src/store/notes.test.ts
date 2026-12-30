@@ -75,3 +75,36 @@ test('every default is one of the choices in the toolbar', () => {
   has(TAPE_WIDTHS, tape.width);
   has(TAPE_COLORS, tape.color);
 });
+
+test('folders are kept, and their notes follow a new name or go to 其他', () => {
+  const store = launch();
+  const { addFolder, addNote, renameFolder, removeFolder } = store.getState();
+  addFolder('段考');
+  addFolder('段考');
+  const mine = addNote({ ...details, subject: '段考' });
+  const old = addNote({ ...details, subject: '地科' });
+  const subject = (id: string) => store.getState().notes.find((note) => note.id === id)?.subject;
+  renameFolder('段考', '期末');
+  // A folder only its notes made.
+  renameFolder('地科', '地球科學');
+  expect([subject(mine), subject(old)]).toEqual(['期末', '地球科學']);
+  expect(launch().getState().folders).toEqual(['期末', '地球科學']);
+  removeFolder('期末');
+  expect(store.getState().folders).toEqual(['地球科學']);
+  expect([subject(mine), subject(old)]).toEqual(['', '地球科學']);
+});
+
+test('notes saved before folders open with none', () => {
+  mockMemory.set('ck.notes', JSON.stringify({ state: { notes: [], lastPaper: { paper: 'grid', tone: 'cream' } }, version: 1 }));
+  expect(launch().getState()).toMatchObject({ folders: [], lastPaper: { paper: 'grid' } });
+});
+
+test('a chosen cover is kept, and can go back to the first page', () => {
+  const store = launch();
+  const id = store.getState().addNote(details);
+  const style = { kind: 'design', pattern: 'dots', color: '#03328D' } as const;
+  store.getState().setCoverStyle(id, style);
+  expect(launch().getState().notes[0].coverStyle).toEqual(style);
+  store.getState().setCoverStyle(id, undefined);
+  expect(launch().getState().notes[0].coverStyle).toBeUndefined();
+});

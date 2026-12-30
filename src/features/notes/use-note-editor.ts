@@ -6,13 +6,13 @@ import { router, useIsFocused } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import type { File } from 'expo-file-system';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Alert, AppState, BackHandler } from 'react-native';
+import { AccessibilityInfo, Alert, AppState, BackHandler } from 'react-native';
 
 import { useNotesStore, type Toolbox } from '@/store/notes';
 
 import type { ActiveTool, EngineState, EngineTheme, FromEngine, SelectionAction, ToEngine } from './engine/protocol';
 import { deletePageFile, exportFile, pageStorage, readImage, savePhoto } from './files';
-import { exportFileName, newId, newPage, type Note, type NotePage, type PaperId } from './model';
+import { exportFileName, newId, newPage, type Note, type NotePage } from './model';
 import { NoteSession } from './session';
 import type { WebPageHandle } from './web-page';
 
@@ -23,6 +23,8 @@ const THEMES: Record<'light' | 'dark', EngineTheme> = {
 
 /** How long closing waits for typed text to be handed over. */
 const FLUSH_TIMEOUT_MS = 500;
+/** How long a change to what a finger does is explained. */
+const HINT_MS = 2500;
 
 export function activeTool(toolbox: Toolbox): ActiveTool {
   switch (toolbox.tool) {
@@ -90,6 +92,21 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
     show.current = undefined;
   }, [canvas, ready, note.pages]);
 
+  const [hint, setHint] = useState<string | null>(null);
+  useEffect(() => {
+    if (!hint) return;
+    const timer = setTimeout(() => setHint(null), HINT_MS);
+    return () => clearTimeout(timer);
+  }, [hint]);
+  /** Whether a finger writes, or scrolls and leaves writing to a stylus. */
+  function setFinger(writes: boolean) {
+    setToolbox({ stylusOnly: !writes });
+    const text = writes ? '手指可以寫字，用兩指捲動' : '只有觸控筆能寫字，手指用來捲動';
+    setHint(text);
+    // Android reads it out as it appears.
+    if (process.env.EXPO_OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
+  }
+
   /** Has the canvas hand over typed text still being edited, then writes everything. */
   async function flush() {
     if (ready) {
@@ -129,7 +146,7 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
       session.flush();
     };
   }, [session]);
-  // Android's back closes the note as 關閉 does; over it, 名稱與科目 has its own.
+  // Android's back closes the note as 關閉 does; over it, 名稱與資料夾 has its own.
   const focused = useIsFocused();
   useEffect(() => {
     if (!focused) return;
@@ -164,7 +181,7 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
         setState(message.state);
         break;
       case 'stylus':
-        if (toolbox.stylusOnly === null) setToolbox({ stylusOnly: true });
+        if (toolbox.stylusOnly === null) setFinger(false);
         break;
       case 'addPage':
         addPage(note.pages[note.pages.length - 1]?.id);
@@ -246,10 +263,6 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
     ]);
   }
 
-  function setPaper(paper: PaperId) {
-    if (page) changePages((pages) => pages.map((item) => (item.id === page.id ? { ...item, paper } : item)));
-  }
-
   // --------------------------------------------------------------- photos
 
   async function addPhoto(from: 'camera' | 'library') {
@@ -307,6 +320,12 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
     router.push({ pathname: '/note-share', params: { id } });
   }
 
+  /** The cover may show the first page, so what is being written is saved first. */
+  async function openCover() {
+    await flush();
+    router.push({ pathname: '/note-cover', params: { id } });
+  }
+
   async function receivePdf(chunk: Extract<FromEngine, { type: 'exportChunk' }>) {
     try {
       if (chunk.first) pdf.current = exportFile(exportFileName(note.title));
@@ -329,6 +348,8 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
     state,
     toolbox,
     setToolbox,
+    setFinger,
+    hint,
     exporting,
     page,
     pageIndex,
@@ -341,9 +362,9 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
     copyPage,
     movePage,
     deletePage,
-    setPaper,
     choosePhoto,
     startExport,
     shareByCode,
+    openCover,
   };
 }

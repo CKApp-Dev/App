@@ -44,10 +44,12 @@ interface ToolbarProps {
   onChange: (changes: Partial<Toolbox>) => void;
   onSelection: (action: SelectionAction) => void;
   onPhoto: () => void;
+  onFinger: (writes: boolean) => void;
 }
 
-export function NoteToolbar({ toolbox, selection, ink, top, bottomInset, onChange, onSelection, onPhoto }: ToolbarProps) {
+export function NoteToolbar({ toolbox, selection, ink, top, bottomInset, onChange, onSelection, onPhoto, onFinger }: ToolbarProps) {
   const palette = usePalette();
+  const finger = !toolbox.stylusOnly;
   const settings = (
     <ScrollView
       horizontal
@@ -76,6 +78,8 @@ export function NoteToolbar({ toolbox, selection, ink, top, bottomInset, onChang
         />
       ))}
       <IconButton label="加入照片" ios="photo.badge.plus" android="add_photo_alternate" palette={palette} onPress={onPhoto} />
+      <Divider palette={palette} />
+      <FingerSwitch on={finger} palette={palette} onPress={() => onFinger(!finger)} />
     </View>
   );
   return (
@@ -223,6 +227,20 @@ function IconButton({ label, ios, android, selected, palette, onPress }: {
   );
 }
 
+/** Whether a finger writes. Told from the tool in hand by its own sign for off and by having no fill. */
+function FingerSwitch({ on, palette, onPress }: { on: boolean; palette: Palette; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel="用手指寫字"
+      accessibilityState={{ checked: on }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.icon, pressed ? styles.pressed : null]}>
+      <Symbol ios={on ? 'hand.draw.fill' : 'hand.raised.slash'} android={on ? 'touch_app' : 'do_not_touch'} size={24} color={on ? palette.tint : palette.textSecondary} />
+    </Pressable>
+  );
+}
+
 /** A setting of the tool in hand, or an action on the selection. */
 function Choice({ label, ios, android, size = 24, selected, danger, disabled, palette, onPress }: {
   /** Not shown; read out by VoiceOver and TalkBack. */
@@ -323,7 +341,7 @@ const styles = StyleSheet.create({
   swatch: { width: 40, height: 44, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   color: { width: 26, height: 26, borderRadius: 13, borderWidth: StyleSheet.hairlineWidth },
   choice: { width: 44, height: 44, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  divider: { width: 1, height: 24, marginHorizontal: 6 },
+  divider: { width: 1, height: 24, marginHorizontal: 6, alignSelf: 'center' },
   disabled: { opacity: 0.4 },
   pressed: { opacity: 0.6 },
 });

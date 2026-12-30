@@ -15,7 +15,7 @@ import { EmptyState, ListScreen, Section } from '@/ui';
 
 import { TONE_COLORS } from './engine/paper';
 import type { FromEngine, ToEngine } from './engine/protocol';
-import { PAPERS, type Note } from './model';
+import type { Note } from './model';
 import { NoteToolbar } from './toolbar';
 import { useNoteEditor } from './use-note-editor';
 import { WebPage, type WebPageHandle } from './web-page';
@@ -74,11 +74,10 @@ function NoteEditor({ note, exportOnOpen }: { note: Note; exportOnOpen: boolean 
     ...(page && !page.background
       ? [
           {
-            kind: 'submenu' as const,
             key: 'paper',
             label: '這一頁的紙張',
             icon: icons.paper,
-            actions: PAPERS.map(({ id, label }) => ({ key: id, label, selected: page.paper === id, onPress: () => editor.setPaper(id) })),
+            onPress: () => router.push({ pathname: '/note-paper', params: { id: note.id, page: page.id } }),
           },
         ]
       : []),
@@ -89,18 +88,12 @@ function NoteEditor({ note, exportOnOpen }: { note: Note; exportOnOpen: boolean 
         ]
       : []),
     {
-      key: 'finger',
-      label: '用手指寫字',
-      icon: icons.finger,
-      selected: !toolbox.stylusOnly,
-      onPress: () => editor.setToolbox({ stylusOnly: !toolbox.stylusOnly }),
-    },
-    {
       key: 'details',
-      label: '名稱與科目',
+      label: '名稱與資料夾',
       icon: icons.edit,
       onPress: () => router.push({ pathname: '/note-editor', params: { id: note.id } }),
     },
+    { key: 'cover', label: '封面', icon: icons.photo, onPress: () => void editor.openCover() },
   ];
 
   const toolbar = (
@@ -113,6 +106,7 @@ function NoteEditor({ note, exportOnOpen }: { note: Note; exportOnOpen: boolean 
       onChange={editor.setToolbox}
       onSelection={editor.act}
       onPhoto={editor.choosePhoto}
+      onFinger={editor.setFinger}
     />
   );
 
@@ -152,6 +146,16 @@ function NoteEditor({ note, exportOnOpen }: { note: Note; exportOnOpen: boolean 
               </Text>
             </View>
           ) : null}
+          {editor.hint && !busy && !failed ? (
+            <View pointerEvents="none" style={styles.hint}>
+              <Text
+                maxFontSizeMultiplier={1.6}
+                accessibilityLiveRegion="polite"
+                style={[styles.hintText, { backgroundColor: palette.surface, color: palette.text }]}>
+                {editor.hint}
+              </Text>
+            </View>
+          ) : null}
           {busy || failed ? (
             <View style={styles.cover}>
               <View style={[styles.status, { backgroundColor: palette.surface }]}>
@@ -178,6 +182,8 @@ const styles = StyleSheet.create({
   pages: { flex: 1 },
   counter: { position: 'absolute', top: 10, right: 10, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, opacity: 0.92 },
   counterText: { fontSize: 13, fontVariant: ['tabular-nums'] },
+  hint: { position: 'absolute', bottom: 16, left: 16, right: 16, alignItems: 'center' },
+  hintText: { fontSize: 15, borderRadius: 16, overflow: 'hidden', paddingHorizontal: 16, paddingVertical: 10, textAlign: 'center' },
   cover: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   status: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, paddingHorizontal: 20, paddingVertical: 16, maxWidth: '86%' },
   statusText: { fontSize: 16, flexShrink: 1, fontVariant: ['tabular-nums'] },

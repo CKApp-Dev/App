@@ -48,6 +48,7 @@ export const icons = {
   calendar: Icon.select({ ios: 'calendar', android: import('@expo/material-symbols/calendar_month.xml') }),
   circle: Icon.select({ ios: 'circle', android: import('@expo/material-symbols/radio_button_unchecked.xml') }),
   checkCircle: Icon.select({ ios: 'checkmark.circle.fill', android: import('@expo/material-symbols/check_circle.xml') }),
+  photo: Icon.select({ ios: 'photo', android: import('@expo/material-symbols/image.xml') }),
   palette: Icon.select({ ios: 'paintpalette', android: import('@expo/material-symbols/palette.xml') }),
   error: Icon.select({ ios: 'exclamationmark.triangle', android: import('@expo/material-symbols/error.xml') }),
   offline: Icon.select({ ios: 'wifi.slash', android: import('@expo/material-symbols/wifi_off.xml') }),
@@ -104,10 +105,10 @@ export const icons = {
   undo: Icon.select({ ios: 'arrow.uturn.backward', android: import('@expo/material-symbols/undo.xml') }),
   redo: Icon.select({ ios: 'arrow.uturn.forward', android: import('@expo/material-symbols/redo.xml') }),
   copy: Icon.select({ ios: 'plus.square.on.square', android: import('@expo/material-symbols/content_copy.xml') }),
+  newFolder: Icon.select({ ios: 'folder.badge.plus', android: import('@expo/material-symbols/create_new_folder.xml') }),
   paper: Icon.select({ ios: 'doc.plaintext', android: import('@expo/material-symbols/notes.xml') }),
   reveal: Icon.select({ ios: 'eye', android: import('@expo/material-symbols/visibility.xml') }),
   cover: Icon.select({ ios: 'eye.slash', android: import('@expo/material-symbols/visibility_off.xml') }),
-  finger: Icon.select({ ios: 'hand.draw', android: import('@expo/material-symbols/touch_app.xml') }),
   // The onboarding's tour of the tabs (src/features/welcome), as the tab bar
   // draws them (TABS in src/features/registry.ts); 行事曆 and 美食 reuse
   // calendar and forkKnife above.

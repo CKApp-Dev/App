@@ -3,6 +3,7 @@
 // app only through ./protocol. `yarn build:notes` bundles it into
 // assets/notes/editor.html; run that after changing anything it imports.
 import { diffItems, newId, type ImageItem, type NoteItem, type NotePage, type ShapeItem, type StrokeItem, type TapeItem, type TextItem, type Tone } from '../model';
+import { COVER_HEIGHT, COVER_WIDTH, drawCoverDesign, drawCoverPhoto } from './cover';
 import { drawItem, drawTape, LINE_HEIGHT, multiplies, resolveColor, textHeight } from './draw';
 import {
   contains,
@@ -20,7 +21,7 @@ import {
   union,
   type Rect,
 } from './geometry';
-import { drawPaper } from './paper';
+import { drawPaper, TONE_COLORS } from './paper';
 import { buildPdf, type PdfPage } from './pdf';
 import type { ActiveTool, EngineState, EngineTheme, FromEngine, SelectionAction, ToEngine } from './protocol';
 
@@ -112,6 +113,8 @@ interface ImageEntry {
   waiting: (() => void)[];
 }
 const images = new Map<string, ImageEntry>();
+/** Images of the page being exported or drawn as a cover: all needed at once, so none is let go. */
+let held: ReadonlySet<string> = new Set();
 let imageClock = 0;
 
 /** The decoded image, undefined while it loads, null when it is missing. */
@@ -131,6 +134,12 @@ function imageLoaded(asset: string): Promise<void> {
   return new Promise((resolve) => images.get(asset)!.waiting.push(resolve));
 }
 
+/** Holds and loads every image on a page. */
+async function loadImages(page: NotePage, items: readonly NoteItem[]) {
+  held = new Set([page.background, ...items.map((item) => (item.type === 'image' ? item.asset : undefined))].filter((asset) => asset !== undefined));
+  for (const asset of held) await imageLoaded(asset);
+}
+
 function receiveImage(asset: string, uri: string | null) {
   const entry = images.get(asset) ?? { image: undefined, used: ++imageClock, waiting: [] };
   images.set(asset, entry);
@@ -142,7 +151,7 @@ function receiveImage(asset: string, uri: string | null) {
       for (const item of contents.get(page.id) ?? []) if (item.type === 'image' && item.asset === asset) invalidate(page.id, itemRect(item));
     }
     // The least recently drawn go first; they are asked for again when needed.
-    const loaded = [...images].filter(([, other]) => other.image).sort((a, b) => a[1].used - b[1].used);
+    const loaded = [...images].filter(([name, other]) => other.image && !held.has(name)).sort((a, b) => a[1].used - b[1].used);
     for (const [name] of loaded.slice(0, Math.max(0, loaded.length - MAX_IMAGES))) images.delete(name);
   };
   if (!uri) {
@@ -248,8 +257,8 @@ function invalidate(id: string, rect?: Rect) {
 }
 
 /** Paper and everything on it but the tapes, whose state is not the page's. */
-function drawPage(ctx: CanvasRenderingContext2D, page: NotePage, region: Rect, onTone: Tone) {
-  drawPaper(ctx, page, onTone);
+function drawPage(ctx: CanvasRenderingContext2D, page: NotePage, region: Rect, onTone: Tone, print?: number) {
+  drawPaper(ctx, page, onTone, print);
   if (page.background) {
     const image = imageFor(page.background);
     if (image) ctx.drawImage(image, 0, 0, page.w, page.h);
@@ -1294,8 +1303,7 @@ async function exportPdf(title: string) {
   const out: PdfPage[] = [];
   for (const page of [...pages]) {
     const items = await needPage(page.id);
-    const needed = [page.background, ...items.map((item) => (item.type === 'image' ? item.asset : undefined))].filter((asset) => asset !== undefined);
-    for (const asset of needed) await imageLoaded(asset);
+    await loadImages(page, items);
     canvas.width = Math.round(page.w * EXPORT_SCALE);
     canvas.height = Math.round(page.h * EXPORT_SCALE);
     ctx.setTransform(EXPORT_SCALE, 0, 0, EXPORT_SCALE, 0, 0);
@@ -1313,10 +1321,55 @@ async function exportPdf(title: string) {
     });
     post({ type: 'exportProgress', done: out.length, total: pages.length });
   }
+  held = new Set();
   const pdf = buildPdf(out, title);
   for (let i = 0; i < pdf.length; i += EXPORT_CHUNK) {
     post({ type: 'exportChunk', data: toBase64(pdf.subarray(i, i + EXPORT_CHUNK)), first: i === 0, last: i + EXPORT_CHUNK >= pdf.length });
   }
+}
+
+/** Draws what the note's cover shows and returns its edge's colour. */
+async function drawCoverOn(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, { page, tone: onTone, items, print, front }: Extract<ToEngine, { type: 'cover' }>): Promise<string> {
+  if (front?.style.kind === 'design') {
+    drawCoverDesign(ctx, front.style.pattern, front.style.color, front.title, front.folder);
+    return front.style.color;
+  }
+  const photo = front?.style.kind === 'photo' ? front.style.asset : undefined;
+  if (photo) {
+    await imageLoaded(photo);
+    const image = imageFor(photo);
+    if (image) {
+      drawCoverPhoto(ctx, image);
+      return 'rgba(0, 0, 0, 0.25)';
+    }
+  }
+  await loadImages(page, items);
+  const scale = COVER_WIDTH / page.w;
+  // A longer page shows its top.
+  canvas.height = Math.max(1, Math.min(COVER_HEIGHT, Math.round(page.h * scale)));
+  ctx.imageSmoothingQuality = 'high';
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  contents.set(page.id, items);
+  drawPage(ctx, page, { x: 0, y: 0, w: page.w, h: page.h }, onTone, print);
+  drawTapes(ctx, page);
+  contents.delete(page.id);
+  held = new Set();
+  return TONE_COLORS[onTone].border;
+}
+
+async function drawCover(message: Extract<ToEngine, { type: 'cover' }>) {
+  const canvas = document.createElement('canvas');
+  canvas.width = COVER_WIDTH;
+  canvas.height = COVER_HEIGHT;
+  const ctx = canvas.getContext('2d', { alpha: false })!;
+  ctx.imageSmoothingQuality = 'high';
+  const edge = await drawCoverOn(canvas, ctx, message);
+  // An edge, as white paper would not show on a white list.
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(0, 0, canvas.width, canvas.height);
+  post({ type: 'cover', key: message.key, data: canvas.toDataURL('image/jpeg', 0.85).split(',')[1] });
 }
 
 window.receive = (message) => {
@@ -1384,7 +1437,13 @@ window.receive = (message) => {
       post({ type: 'flushed', token: message.token });
       break;
     case 'export':
-      exportPdf(message.title).catch((error: unknown) => post({ type: 'exportFailed', message: String(error) }));
+      exportPdf(message.title).catch((error: unknown) => {
+        held = new Set();
+        post({ type: 'exportFailed', message: String(error) });
+      });
+      break;
+    case 'cover':
+      drawCover(message).catch((error: unknown) => post({ type: 'error', message: String(error) }));
       break;
   }
 };

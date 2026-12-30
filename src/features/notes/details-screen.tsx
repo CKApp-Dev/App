@@ -1,4 +1,4 @@
-// /note-editor (modal): a new note's name, subject and paper, or an existing
+// /note-editor (modal): a new note's name, folder and paper, or an existing
 // note's. Without `id` it makes the note and opens it.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -10,10 +10,10 @@ import { useNotesStore } from '@/store/notes';
 import { usePalette } from '@/theme/palette';
 import { EmptyState, ListScreen, PickerRow, Section, TextFieldRow } from '@/ui';
 
-import { defaultTitle, libraryNotes, MAX_TITLE, NO_SUBJECT_LABEL, PAPERS, TONES, uniqueTitle, type Note } from './model';
+import { defaultTitle, libraryNotes, MAX_TITLE, NO_SUBJECT_LABEL, noteFolders, TONES, uniqueTitle, type Note } from './model';
+import { PaperPicker, PaperPictures } from './paper-picker';
 import { useSubjects } from './use-subjects';
 
-const PAPER_OPTIONS = PAPERS.map(({ id, label }) => ({ value: id, label }));
 const TONE_OPTIONS = TONES.map(({ id, label }) => ({ value: id, label }));
 
 const PAPER_HINTS: Partial<Record<Note['paper'], string>> = {
@@ -31,7 +31,7 @@ export default function NoteDetailsScreen() {
   if (params.id && !note) {
     return (
       <>
-        <Stack.Screen options={{ title: '名稱與科目' }} />
+        <Stack.Screen options={{ title: '名稱與資料夾' }} />
         <HeaderActions {...doneHeader(close)} />
         <ListScreen>
           <Section plain>
@@ -59,7 +59,11 @@ function DetailsForm({ note, subject: startSubject }: { note?: Note; subject: st
   // A new note left without a name takes the subject and the date.
   const suggested = defaultTitle(draft.subject, openedAt);
   const title = draft.title.trim() || (note ? '' : suggested);
-  const names = draft.subject && !subjects.names.includes(draft.subject) ? [draft.subject, ...subjects.names] : subjects.names;
+  const notes = useNotesStore((state) => state.notes);
+  const made = useNotesStore((state) => state.folders);
+  // Every subject, though its folder is only shown once it holds a note.
+  const folders = noteFolders(libraryNotes(notes), subjects.names, made).map((folder) => folder.name);
+  const names = [...new Set([...subjects.names, ...folders, draft.subject])].filter(Boolean);
 
   function save() {
     const { notes, addNote, updateDetails } = useNotesStore.getState();
@@ -76,7 +80,7 @@ function DetailsForm({ note, subject: startSubject }: { note?: Note; subject: st
 
   return (
     <>
-      <Stack.Screen options={{ title: note ? '名稱與科目' : '新筆記' }} />
+      <Stack.Screen options={{ title: note ? '名稱與資料夾' : '新筆記' }} />
       <HeaderActions {...formHeader(close, save, title !== '', note ? '儲存' : '建立')} />
       <ListScreen>
         <Section>
@@ -88,17 +92,18 @@ function DetailsForm({ note, subject: startSubject }: { note?: Note; subject: st
             maxLength={MAX_TITLE}
           />
           <PickerRow
-            label="科目"
+            label="資料夾"
             value={draft.subject}
             options={[...names.map((name) => ({ label: name, value: name })), { label: NO_SUBJECT_LABEL, value: '' }]}
             onChange={(subject) => edit({ subject })}
           />
         </Section>
         <Section title="紙張" footer={PAPER_HINTS[draft.paper] ?? (note ? '只影響之後新增的頁面。' : '之後可以每一頁換不同的紙張。')}>
-          <PickerRow label="樣式" value={draft.paper} options={PAPER_OPTIONS} onChange={(paper) => edit({ paper })} />
+          <PaperPicker value={draft.paper} tone={draft.tone} onChange={(paper) => edit({ paper })} />
           <PickerRow label="顏色" value={draft.tone} options={TONE_OPTIONS} onChange={(tone) => edit({ tone })} />
         </Section>
       </ListScreen>
+      <PaperPictures tone={draft.tone} />
     </>
   );
 }

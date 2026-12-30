@@ -14,6 +14,7 @@ import { usePalette } from '@/theme/palette';
 import { ButtonRow, EmptyState, ListScreen, Notice, Row, Section } from '@/ui';
 
 import { liveShare, shareDaysLeft, shareText, type Note } from './model';
+import { coverUri } from './note-covers';
 import { shareNote, shareProblem, stopSharing } from './share';
 import { StudentGate } from './student-gate';
 
@@ -79,12 +80,14 @@ function ShareForm({ note }: { note: Note }) {
 
   return (
     <ListScreen>
+      <Section>
+        <Row title={note.title} subtitle={`${note.pages.length} 頁`} image={coverUri(note)} icon={icons.notebook} />
+      </Section>
       {share ? (
         <>
           <Section title="分享代碼" footer={`還有 ${shareDaysLeft(share, now)} 天有效。同學在「筆記」右上角的 ＋ 選「輸入分享代碼」，就會拿到自己的副本。`}>
             <Row
               title={share.code}
-              subtitle={note.title}
               icon={icons.hashtag}
               iconColor={palette.tint as string}
               strong
@@ -110,7 +113,6 @@ function ShareForm({ note }: { note: Note }) {
         </>
       ) : (
         <Section
-          title={note.title}
           footer="只有驗證過的建中學生能用代碼打開，對方會拿到一份自己的副本。代碼 30 天內有效，隨時可以停止分享。">
           <ButtonRow label={busy ?? '產生分享代碼'} icon={icons.hashtag} prominent disabled={busy !== null} onPress={upload} />
         </Section>

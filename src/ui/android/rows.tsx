@@ -9,6 +9,7 @@ import {
   FlowRow,
   Icon,
   IconButton,
+  Image,
   ListItem,
   Row as ComposeRow,
   Spacer,
@@ -40,6 +41,7 @@ import { icons } from '@/components/icons';
 import { isDateKey } from '@/lib/dates';
 
 import { overflowMenuLabel } from '../labels';
+import { ROW_IMAGE, ROW_TRAILING_IMAGE } from '../logo';
 import type {
   ButtonRowProps,
   CheckRowProps,
@@ -110,6 +112,8 @@ export function Row({
   dotColor,
   dotShape = 'dot',
   mark,
+  image,
+  trailingImages,
   titleAside,
   subtitleDotColor,
   note,
@@ -209,9 +213,11 @@ export function Row({
             </Column>
           </ListItem.SupportingContent>
         ) : null}
-        {icon || dotColor || mark ? (
+        {image || icon || dotColor || mark ? (
           <ListItem.LeadingContent>
-            {icon ? (
+            {image ? (
+              <RowPicture uri={image} {...ROW_IMAGE} />
+            ) : icon ? (
               <Icon source={iconSource(icon)} size={24} tint={fade(iconColor ?? m.primary)} />
             ) : mark ? (
               <Mark mark={mark} fade={fade} />
@@ -220,9 +226,10 @@ export function Row({
             )}
           </ListItem.LeadingContent>
         ) : null}
-        {detail || toggle || hasActions || accessory !== 'none' ? (
+        {detail || trailingImages?.length || toggle || hasActions || accessory !== 'none' ? (
           <ListItem.TrailingContent>
             <ComposeRow verticalAlignment="center" horizontalArrangement={{ spacedBy: 4 }}>
+              {trailingImages?.map((uri) => <RowPicture key={uri} uri={uri} {...ROW_TRAILING_IMAGE} />)}
               {detail ? (
                 <Text
                   color={detailProminent ? fade(m.onSurface) : undefined}
@@ -259,6 +266,11 @@ export function Row({
       </ListItem>
     </>
   );
+}
+
+/** A picture file fitted into a box, for Row's `image` and `trailingImages`. */
+function RowPicture({ uri, width: w, height: h }: { uri: string; width: number; height: number }) {
+  return <Image source={{ uri }} contentScale="fit" contentDescription={null} modifiers={[size(w, h), clip(Shapes.RoundedCorner(3))]} />;
 }
 
 /** Leading colour dot (or an event's small square), centred in the 24dp slot an icon would take so titles line up. */

@@ -1,8 +1,7 @@
-// 筆記 (校園 → 筆記): every note, by subject, with search. During a lesson the
+// 筆記 (校園 → 筆記): the folders, then every note, with search. During a lesson the
 // first row starts a note for it in one tap. Layout per
 // docs/design/native-ui.md, "筆記 (Notes)".
 import { router, Stack } from 'expo-router';
-import { File } from 'expo-file-system';
 import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 import { Alert } from 'react-native';
 
@@ -11,67 +10,55 @@ import { icons } from '@/components/icons';
 import { useNow } from '@/features/home/use-now';
 import { useNotesStore } from '@/store/notes';
 import { usePalette } from '@/theme/palette';
-import { EmptyState, FilterChips, ListScreen, Row, Section, TextBlock } from '@/ui';
+import { EmptyState, ListScreen, Row, Section, TextBlock, type RowAction } from '@/ui';
 
 import { deleteNoteFiles } from './files';
-import { requestImport } from './import-request';
 import {
   defaultTitle,
   expiredNotes,
-  formatEdited,
   libraryNotes,
-  liveShare,
   NO_SUBJECT_LABEL,
+  noteFolders,
   searchNotes,
-  subjectsInUse,
-  TRASH_DAYS,
   uniqueTitle,
-  type Note,
+  type NoteFolder,
 } from './model';
-import { stopSharing } from './share';
+import { coverUri, NoteCovers } from './note-covers';
+import { newNote, NoteRow, openNote, pickPdf } from './note-row';
 import { useCurrentSubject, useSubjects } from './use-subjects';
 
 const ANDROID = process.env.EXPO_OS === 'android';
-/** The chip for every subject; no subject has this name. */
-const ALL = '\u0000all';
+/** Pictures of a folder's latest notes on its row. */
+const FOLDER_PICTURES = 2;
 
 type SearchTextHandler = NonNullable<ComponentProps<typeof Stack.SearchBar>['onChangeText']>;
 
-const openNote = (id: string) => router.push({ pathname: '/note', params: { id } });
-
-function deleteNote(note: Note) {
-  useNotesStore.getState().setDeleted(note.id, Date.now());
-  // Its code should stop too; offline, it stops when it expires.
-  if (liveShare(note, Date.now())) stopSharing(note).catch(() => {});
-}
-
-function confirmDelete(note: Note) {
-  Alert.alert('刪除筆記', `「${note.title}」會移到「最近刪除」，${TRASH_DAYS} 天內可以復原。`, [
+function confirmRemove({ name, notes }: NoteFolder) {
+  Alert.alert('刪除資料夾', notes.length ? `「${name}」裡的 ${notes.length} 本筆記不會刪除，會移到「${NO_SUBJECT_LABEL}」。` : `「${name}」是空的。`, [
     { text: '取消', style: 'cancel' },
-    { text: '刪除', style: 'destructive', onPress: () => deleteNote(note) },
+    { text: '刪除資料夾', style: 'destructive', onPress: () => useNotesStore.getState().removeFolder(name) },
   ]);
 }
 
-async function pickPdf(subject: string) {
-  try {
-    const picked = await File.pickFileAsync({ mimeTypes: 'application/pdf' });
-    if (picked.canceled) return;
-    requestImport({ file: picked.result, subject });
-    router.push('/note-import');
-  } catch {
-    Alert.alert('無法開啟檔案', '請再試一次。');
-  }
+/** What can be done with a folder. The timetable names its subjects' folders, which are there while they hold notes. */
+function folderActions(folder: NoteFolder, timetable: readonly string[]): RowAction[] | undefined {
+  const { name, notes } = folder;
+  const subject = timetable.includes(name);
+  if (!name || (subject && notes.length > 0)) return undefined;
+  return [
+    ...(subject ? [] : [{ key: 'rename', label: '重新命名', icon: icons.edit, onPress: () => router.push({ pathname: '/note-folder', params: { name } }) }]),
+    { key: 'remove', label: '刪除資料夾', icon: icons.delete, destructive: true, onPress: () => confirmRemove(folder) },
+  ];
 }
 
 export default function NotesScreen() {
   const palette = usePalette();
   const now = useNow(30_000);
   const all = useNotesStore((state) => state.notes);
-  const setPinned = useNotesStore((state) => state.setPinned);
+  const made = useNotesStore((state) => state.folders);
   const subjects = useSubjects(palette.scheme);
   const current = useCurrentSubject(now);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState(ALL);
 
   // 最近刪除 is emptied of what has been there too long whenever 筆記 opens.
   useEffect(() => {
@@ -82,18 +69,15 @@ export default function NotesScreen() {
   }, []);
 
   const notes = libraryNotes(all);
-  const used = subjectsInUse(notes, subjects.names);
-  // A subject whose last note was deleted falls back to all of them.
-  const subject = used.includes(filter) ? filter : ALL;
-  const shown = searchNotes(subject === ALL ? notes : notes.filter((note) => note.subject === subject), search);
+  const folders = noteFolders(notes, subjects.names, made);
+  const shown = searchNotes(notes, search);
   const deleted = all.length - notes.length;
-  const newSubject = subject === ALL ? current : subject;
 
   // Stable, as Stack.SearchBar registers its options again whenever one changes.
   const onSearchText = useCallback<SearchTextHandler>((event) => setSearch(event.nativeEvent.text), []);
   const clearSearch = useCallback(() => setSearch(''), []);
 
-  const create = () => router.push({ pathname: '/note-editor', params: { subject: newSubject } });
+  const create = () => newNote(current);
 
   function startLessonNote() {
     const { addNote, lastPaper } = useNotesStore.getState();
@@ -103,7 +87,7 @@ export default function NotesScreen() {
   return (
     <>
       <Stack.SearchBar
-        placeholder="搜尋標題、科目與打字內容"
+        placeholder="搜尋標題、資料夾與打字內容"
         hideWhenScrolling={false}
         obscureBackground={false}
         onChangeText={onSearchText}
@@ -122,7 +106,8 @@ export default function NotesScreen() {
             icon: icons.add,
             actions: [
               { key: 'note', label: '新筆記', icon: icons.newNote, onPress: create },
-              { key: 'pdf', label: '匯入 PDF 講義', icon: icons.pdf, onPress: () => void pickPdf(newSubject) },
+              { key: 'pdf', label: '匯入 PDF 講義', icon: icons.pdf, onPress: () => void pickPdf(current) },
+              { key: 'folder', label: '新資料夾', icon: icons.newFolder, onPress: () => router.push('/note-folder') },
               { key: 'code', label: '輸入分享代碼', icon: icons.hashtag, onPress: () => router.push('/note-receive') },
             ],
           },
@@ -141,15 +126,22 @@ export default function NotesScreen() {
           </Section>
         ) : null}
 
-        {used.length > 1 ? (
-          <Section plain>
-            <FilterChips
-              options={[
-                { key: ALL, label: '全部', selected: subject === ALL },
-                ...used.map((name) => ({ key: name, label: name || NO_SUBJECT_LABEL, selected: subject === name })),
-              ]}
-              onToggle={setFilter}
-            />
+        {folders.some((folder) => folder.name) && !search ? (
+          <Section title="資料夾">
+            {folders.map((folder) => (
+              <Row
+                key={folder.name}
+                title={folder.name || NO_SUBJECT_LABEL}
+                detail={String(folder.notes.length)}
+                accessibilityLabel={`${folder.name || NO_SUBJECT_LABEL}，${folder.notes.length} 本筆記`}
+                icon={icons.folder}
+                iconColor={subjects.color(folder.name)}
+                trailingImages={folder.notes.flatMap((note) => coverUri(note) ?? []).slice(0, FOLDER_PICTURES)}
+                accessory="chevron"
+                onPress={() => router.push({ pathname: '/(tabs)/campus/notes/folder', params: { name: folder.name } })}
+                actions={folderActions(folder, subjects.names)}
+              />
+            ))}
           </Section>
         ) : null}
 
@@ -160,51 +152,14 @@ export default function NotesScreen() {
               title="還沒有筆記"
               description="用手指或觸控筆寫筆記、畫重點，也可以匯入老師的 PDF 講義，直接寫在上面。"
               action={{ label: '新筆記', onPress: create }}
-              secondaryAction={{ label: '匯入 PDF 講義', onPress: () => void pickPdf(newSubject) }}
+              secondaryAction={{ label: '匯入 PDF 講義', onPress: () => void pickPdf(current) }}
             />
           </Section>
         ) : (
           <Section title={`${shown.length} 本筆記`}>
             {shown.length === 0 ? <TextBlock text={`找不到「${search.trim()}」。`} secondary /> : null}
             {shown.map((note) => (
-              <Row
-                key={note.id}
-                title={note.title}
-                subtitle={[note.subject, `${note.pages.length} 頁`, formatEdited(note.updatedAt, now), liveShare(note, now.getTime()) ? '分享中' : ''].filter(Boolean).join(' · ')}
-                mark={subjects.mark(note.subject)}
-                accessibilityLabel={[note.title, note.subject, `${note.pages.length} 頁`, formatEdited(note.updatedAt, now), note.pinned ? '已釘選' : '']
-                  .filter(Boolean)
-                  .join('，')}
-                onPress={() => openNote(note.id)}
-                toggle={{
-                  label: note.pinned ? '取消釘選' : '釘選',
-                  icon: icons.pin,
-                  activeIcon: icons.pinFilled,
-                  active: note.pinned,
-                  onPress: () => setPinned(note.id, !note.pinned),
-                }}
-                actions={[
-                  {
-                    key: 'details',
-                    label: '名稱與科目',
-                    icon: icons.edit,
-                    onPress: () => router.push({ pathname: '/note-editor', params: { id: note.id } }),
-                  },
-                  {
-                    key: 'pdf',
-                    label: '匯出 PDF',
-                    icon: icons.exportPdf,
-                    onPress: () => router.push({ pathname: '/note', params: { id: note.id, export: '1' } }),
-                  },
-                  {
-                    key: 'code',
-                    label: '用代碼分享',
-                    icon: icons.hashtag,
-                    onPress: () => router.push({ pathname: '/note-share', params: { id: note.id } }),
-                  },
-                  { key: 'delete', label: '刪除', icon: icons.delete, destructive: true, onPress: () => confirmDelete(note) },
-                ]}
-              />
+              <NoteRow key={note.id} note={note} now={now} mark={subjects.mark(note.subject)} showFolder />
             ))}
           </Section>
         )}
@@ -221,6 +176,7 @@ export default function NotesScreen() {
           </Section>
         ) : null}
       </ListScreen>
+      <NoteCovers />
     </>
   );
 }

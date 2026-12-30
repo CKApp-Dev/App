@@ -27,9 +27,12 @@ const RULE = 32;
 const GRID = 20;
 const LABEL_FONT = '-apple-system, "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", sans-serif';
 
+/** How heavy the page now being drawn is printed: 1, or more for a small picture of it. */
+let weight = 1;
+
 function lines(ctx: Context, color: string, width: number, segments: readonly (readonly [number, number, number, number])[]) {
   ctx.strokeStyle = color;
-  ctx.lineWidth = width;
+  ctx.lineWidth = width * weight;
   ctx.beginPath();
   for (const [x0, y0, x1, y1] of segments) {
     ctx.moveTo(x0, y0);
@@ -55,7 +58,7 @@ function label(ctx: Context, colors: ToneColors, text: string, x: number, y: num
 
 function box(ctx: Context, colors: ToneColors, x: number, y: number, w: number, h: number) {
   ctx.strokeStyle = colors.border;
-  ctx.lineWidth = 1.2;
+  ctx.lineWidth = 1.2 * weight;
   ctx.strokeRect(x, y, w, h);
 }
 
@@ -134,8 +137,11 @@ function essay(ctx: Context, colors: ToneColors, w: number, h: number) {
   lines(ctx, colors.border, 0.8, segments);
 }
 
-export function drawPaper(ctx: Context, page: NotePage, tone: Tone) {
-  const colors = TONE_COLORS[tone];
+export function drawPaper(ctx: Context, page: NotePage, tone: Tone, print = 1) {
+  const printed = TONE_COLORS[tone];
+  // Shrunk to a thumbnail, the light rules would vanish.
+  const colors = print > 1 ? { ...printed, line: printed.border } : printed;
+  weight = print;
   const { w, h } = page;
   ctx.fillStyle = colors.paper;
   ctx.fillRect(0, 0, w, h);
@@ -154,7 +160,7 @@ export function drawPaper(ctx: Context, page: NotePage, tone: Tone) {
     case 'dots':
       ctx.fillStyle = colors.border;
       ctx.beginPath();
-      for (let y = GRID; y < h; y += GRID) for (let x = GRID; x < w; x += GRID) ctx.rect(x - 0.9, y - 0.9, 1.8, 1.8);
+      for (let y = GRID; y < h; y += GRID) for (let x = GRID; x < w; x += GRID) ctx.rect(x - 0.9 * print, y - 0.9 * print, 1.8 * print, 1.8 * print);
       ctx.fill();
       break;
     case 'cornell':
