@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import type { ToolId } from '@/features/notes/engine/protocol';
-import { MAX_TITLE, newId, newPage, type InkColor, type Note, type NotePage, type NoteShare, type PaperId, type Tone } from '@/features/notes/model';
+import { MAX_TITLE, newId, newPage, type InkColor, type Note, type NoteOrigin, type NotePage, type NoteShare, type PaperId, type PublishedNote, type Tone } from '@/features/notes/model';
 import { persistStorage } from '@/lib/storage';
 
 /** The pens as they were last left, shared by every note. */
@@ -38,11 +38,12 @@ interface NotesState {
   /** Adds a note and returns its id. Without `pages` it starts with one page. */
   addNote: (details: NoteDetails, pages?: NotePage[], id?: string) => string;
   /** Adds the copy of a note a classmate shared, with the typed text of its pages. */
-  addReceived: (details: NoteDetails, pages: NotePage[], text: Record<string, string>, id: string) => void;
+  addReceived: (details: NoteDetails, pages: NotePage[], text: Record<string, string>, id: string, origin: NoteOrigin) => void;
   updateDetails: (id: string, details: Partial<NoteDetails>) => void;
   setPinned: (id: string, pinned: boolean) => void;
   setPages: (id: string, pages: NotePage[]) => void;
   setShare: (id: string, share: NoteShare | null) => void;
+  setPublished: (id: string, published: PublishedNote | null) => void;
   setCover: (id: string, cover: NonNullable<Note['cover']>) => void;
   /** Undefined for the first page. */
   setCoverStyle: (id: string, style: Note['coverStyle']) => void;
@@ -102,8 +103,9 @@ export const useNotesStore = create<NotesState>()(
           return id;
         },
         // Not `lastPaper`: that is the student's own choice.
-        addReceived: (details, pages, text, id) => set((state) => ({ notes: [...state.notes, { ...newNote(details, id, pages), text }] })),
+        addReceived: (details, pages, text, id, origin) => set((state) => ({ notes: [...state.notes, { ...newNote(details, id, pages), text, origin }] })),
         setShare: (id, share) => change(id, (note) => ({ ...note, share: share ?? undefined })),
+        setPublished: (id, published) => change(id, (note) => ({ ...note, published: published ?? undefined })),
         setCover: (id, cover) => change(id, (note) => ({ ...note, cover })),
         setCoverStyle: (id, coverStyle) => change(id, (note) => ({ ...note, coverStyle })),
         addFolder: (name) => set((state) => (state.folders.includes(name) ? state : { folders: [...state.folders, name] })),

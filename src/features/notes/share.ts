@@ -1,5 +1,5 @@
-// Sharing a note by code. firebase/students (CK-App-Admin) makes the code and
-// opens it, only for verified 建中 students; the copy itself goes to and from
+// Sharing a note, by code or with every student. firebase/students (CK-App-Admin) keeps the
+// code or the public list, only for verified 建中 students; the copy itself goes to and from
 // Firestore in parts (share-bundle.ts).
 import { doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
 
@@ -9,8 +9,10 @@ import { getFirebaseClient } from '@/lib/firebase';
 import { useNotesStore } from '@/store/notes';
 
 import { deleteNoteFiles, pageStorage, readJpeg, saveJpeg } from './files';
-import { libraryNotes, newId, pageText, uniqueTitle, type Note, type NotePage, type NoteShare } from './model';
-import { packNote, unpackNote } from './share-bundle';
+import {
+  canPublish, canShare, libraryNotes, newId, NOTE_LICENSE, pageText, uniqueTitle, type Note, type NoteOrigin, type NotePage, type NoteShare,
+} from './model';
+import { packNote, unpackNote, type SharedNote } from './share-bundle';
 
 type Progress = (done: number, total: number) => void;
 
@@ -61,8 +63,8 @@ async function eachPart(count: number, onProgress: Progress, work: (part: number
   }));
 }
 
-/** Uploads a copy of the note as it is now and returns its new code. An earlier code stops working. */
-export async function shareNote(note: Note, onProgress: Progress): Promise<NoteShare> {
+/** Uploads a copy of the note as it is now, in place of `replaces`, and returns what the server made. */
+async function upload(note: Note, options: object, replaces: string | undefined, onProgress: Progress) {
   const storage = pageStorage(note.id);
   const parts = packNote(
     {
@@ -74,13 +76,16 @@ export async function shareNote(note: Note, onProgress: Progress): Promise<NoteS
     },
     (name) => readJpeg(note.id, name),
   );
-  if (!parts) throw new Error('這本筆記的照片或 PDF 太多，無法用代碼分享。可以改成匯出 PDF。');
-  const { shareId, code, expiresAt } = await call<{ shareId: string; code: string; expiresAt: number }>('noteShareCreate', {
+  if (!parts) throw new Error('這本筆記的照片或 PDF 太多，無法分享。可以改成匯出 PDF。');
+  const made = await call<{ shareId: string; code: string; expiresAt: number }>('noteShareCreate', {
     title: note.title,
     subject: note.subject,
     pageCount: note.pages.length,
     partCount: parts.length,
+    ...(replaces ? { replaces } : null),
+    ...options,
   });
+  const { shareId, expiresAt } = made;
   try {
     await eachPart(parts.length, onProgress, (part) =>
       setDoc(partRef(shareId, part), { data: parts[part], expiresAt: Timestamp.fromMillis(expiresAt) }));
@@ -89,7 +94,13 @@ export async function shareNote(note: Note, onProgress: Progress): Promise<NoteS
     void call('noteShareStop', { shareId }).catch(() => {});
     throw error;
   }
-  if (note.share) void call('noteShareStop', { shareId: note.share.id }).catch(() => {});
+  return made;
+}
+
+/** Shares the note as it is now and returns its new code. An earlier code stops working. */
+export async function shareNote(note: Note, onProgress: Progress): Promise<NoteShare> {
+  if (!canShare(note)) throw new Error('這是別人公開的筆記，不能再分享出去。');
+  const { shareId, code, expiresAt } = await upload(note, {}, note.share?.id, onProgress);
   const share = { id: shareId, code, expiresAt };
   useNotesStore.getState().setShare(note.id, share);
   return share;
@@ -102,9 +113,25 @@ export async function stopSharing(note: Note): Promise<void> {
   useNotesStore.getState().setShare(note.id, null);
 }
 
-/** Copies the note `code` opens into this phone's notes and returns its id. */
-export async function receiveNote(code: string, onProgress: Progress): Promise<string> {
-  const { shareId, partCount } = await call<{ shareId: string; partCount: number }>('noteShareOpen', { code });
+/** Makes the note, as it is now, public for every verified student, or brings its public copy up to date. */
+export async function publishNote(note: Note, onProgress: Progress): Promise<void> {
+  if (!canPublish(note)) throw new Error('只能公開自己寫的筆記。');
+  const cover = note.cover ? readJpeg(note.id, note.cover.asset) : null;
+  const options = { public: true, license: NOTE_LICENSE, ...(cover ? { cover } : null) };
+  const { shareId, expiresAt } = await upload(note, options, note.published?.id, onProgress);
+  useNotesStore.getState().setPublished(note.id, { id: shareId, expiresAt });
+}
+
+/** Takes the public copy down. Copies already saved stay, under the licence. */
+export async function unpublish(shareId: string): Promise<void> {
+  await call('noteShareStop', { shareId });
+  const { notes, setPublished } = useNotesStore.getState();
+  const note = notes.find((item) => item.published?.id === shareId);
+  if (note) setPublished(note.id, null);
+}
+
+/** Downloads a shared note's parts and reads them. */
+export async function download(shareId: string, partCount: number, onProgress: Progress): Promise<SharedNote> {
   const parts: string[] = [];
   await eachPart(partCount, onProgress, async (part) => {
     const data: unknown = (await getDoc(partRef(shareId, part))).data()?.data;
@@ -113,7 +140,11 @@ export async function receiveNote(code: string, onProgress: Progress): Promise<s
   });
   const shared = unpackNote(parts, newId);
   if (!shared) throw new Error('無法讀取這本筆記，請更新 CK APP 後再試一次。');
+  return shared;
+}
 
+/** Adds a copy of someone's note to this phone's notes and returns its id. */
+export function saveCopy(shared: SharedNote, origin: NoteOrigin): string {
   const id = newId();
   try {
     const names = new Map(Object.entries(shared.assets).map(([name, data]) => [name, saveJpeg(id, data)]));
@@ -128,11 +159,18 @@ export async function receiveNote(code: string, onProgress: Progress): Promise<s
     });
     const store = useNotesStore.getState();
     const { title, subject, paper, tone } = shared;
-    store.addReceived({ title: uniqueTitle(title, libraryNotes(store.notes)), subject, paper, tone }, pages, Object.fromEntries(texts.filter(([, text]) => text)), id);
+    const details = { title: uniqueTitle(title, libraryNotes(store.notes)), subject, paper, tone };
+    store.addReceived(details, pages, Object.fromEntries(texts.filter(([, text]) => text)), id, origin);
   } catch (error) {
     deleteNoteFiles(id);
     console.warn('[notes] receive:', error);
     throw new Error('手機空間不足，無法加入這本筆記。');
   }
   return id;
+}
+
+/** Copies the note `code` opens into this phone's notes and returns its id. */
+export async function receiveNote(code: string, onProgress: Progress): Promise<string> {
+  const { shareId, partCount, ownerName } = await call<{ shareId: string; partCount: number; ownerName: string }>('noteShareOpen', { code });
+  return saveCopy(await download(shareId, partCount, onProgress), { author: ownerName });
 }

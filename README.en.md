@@ -39,8 +39,9 @@ Campus → 工具 → 筆記: handwritten class notes, with a stylus or a finger
 - Notes are kept in folders: one per timetable subject, plus any the student makes. Lists show each note's cover: its first page, a design with its name, or a photo. Papers are chosen from previews.
 - A switch in the toolbar sets whether a finger writes or only scrolls.
 - Share a note with a 6-character code; the classmate gets their own copy. A code works for 30 days, and only students verified by their school email (the account 建中卷王 and 約開會 use) can share or open one.
+- A student can make a note public to every verified student under CC BY-NC-ND 4.0. 同學的公開筆記 lists public notes to read, save a copy of, or report.
 
-Notes are stored on the phone; there is no cloud sync, and a copy is uploaded only when a note is shared by code. Sharing needs the `firebase/students` functions and Firestore rules in CK-App-Admin to be deployed first.
+Notes are stored on the phone; there is no cloud sync, and a copy is uploaded only when a note is shared by code or made public. Sharing needs the `firebase/students` functions and Firestore rules in CK-App-Admin to be deployed first.
 
 ## Architecture and data
 

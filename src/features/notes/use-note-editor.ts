@@ -10,16 +10,12 @@ import { AccessibilityInfo, Alert, AppState, BackHandler } from 'react-native';
 
 import { useNotesStore, type Toolbox } from '@/store/notes';
 
-import type { ActiveTool, EngineState, EngineTheme, FromEngine, SelectionAction, ToEngine } from './engine/protocol';
+import type { ActiveTool, EngineState, FromEngine, SelectionAction, ToEngine } from './engine/protocol';
 import { deletePageFile, exportFile, pageStorage, readImage, savePhoto } from './files';
-import { exportFileName, newId, newPage, type Note, type NotePage } from './model';
+import { exportFileName, exportTitle, newId, newPage, type Note, type NotePage } from './model';
+import { ENGINE_THEMES } from './palette';
 import { NoteSession } from './session';
 import type { WebPageHandle } from './web-page';
-
-const THEMES: Record<'light' | 'dark', EngineTheme> = {
-  light: { background: '#E4E7EE', tint: '#03328D' },
-  dark: { background: '#0B0C0F', tint: '#8EAEFF' },
-};
 
 /** How long closing waits for typed text to be handed over. */
 const FLUSH_TIMEOUT_MS = 500;
@@ -73,7 +69,7 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
   const send = (message: ToEngine) => canvas.current?.send(message);
   const tool = activeTool(toolbox);
   const stylusOnly = toolbox.stylusOnly ?? false;
-  const theme = THEMES[scheme];
+  const theme = ENGINE_THEMES[scheme];
 
   // Each part goes to the canvas when it changes; `init` carries them all at first.
   const toolKey = JSON.stringify(tool);
@@ -84,7 +80,7 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
     if (ready) canvas.current?.send({ type: 'stylusOnly', value: stylusOnly });
   }, [canvas, ready, stylusOnly]);
   useEffect(() => {
-    if (ready) canvas.current?.send({ type: 'look', tone: note.tone, theme: THEMES[scheme] });
+    if (ready) canvas.current?.send({ type: 'look', tone: note.tone, theme: ENGINE_THEMES[scheme] });
   }, [canvas, ready, note.tone, scheme]);
   useEffect(() => {
     if (!ready) return;
@@ -311,10 +307,10 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
 
   function sendExport() {
     setExporting({ done: 0, total: note.pages.length });
-    send({ type: 'export', title: note.title });
+    send({ type: 'export', title: exportTitle(note) });
   }
 
-  /** The code shares what is saved, so what is being written is saved first. */
+  /** What is shared is what is saved, so what is being written is saved first. */
   async function shareByCode() {
     await flush();
     router.push({ pathname: '/note-share', params: { id } });
@@ -328,14 +324,14 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
 
   async function receivePdf(chunk: Extract<FromEngine, { type: 'exportChunk' }>) {
     try {
-      if (chunk.first) pdf.current = exportFile(exportFileName(note.title));
+      if (chunk.first) pdf.current = exportFile(exportFileName(exportTitle(note)));
       const file = pdf.current;
       if (!file) return;
       file.write(chunk.data, { encoding: 'base64', append: !chunk.first });
       if (!chunk.last) return;
       pdf.current = null;
       setExporting(null);
-      await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: note.title });
+      await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: exportTitle(note) });
     } catch (error) {
       pdf.current = null;
       exportFailed(error);

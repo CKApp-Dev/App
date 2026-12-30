@@ -111,6 +111,20 @@ export async function loadHtml(module: number): Promise<string> {
   return new File(asset.localUri).text();
 }
 
+/** Keeps a public note's cover in the cache and returns its URI. A public copy never changes, so once is enough. */
+export function publicCover(shareId: string, base64: string): string | undefined {
+  try {
+    const folder = new Directory(Paths.cache, 'public-notes');
+    if (!folder.exists) folder.create({ intermediates: true, idempotent: true });
+    const file = new File(folder, `${shareId}.jpg`);
+    if (!file.exists) file.write(base64, { encoding: 'base64' });
+    return file.uri;
+  } catch {
+    // No room: the list does without the picture.
+    return undefined;
+  }
+}
+
 /** An empty file in the cache for 匯出 PDF to fill, replacing an earlier one. */
 export function exportFile(name: string): File {
   const folder = new Directory(Paths.cache, 'notes-export');

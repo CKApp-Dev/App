@@ -32,7 +32,8 @@ export interface CoverFront {
 }
 
 export type ToEngine =
-  | { type: 'init'; pages: NotePage[]; tone: Tone; theme: EngineTheme; tool: ActiveTool; stylusOnly: boolean; page?: string }
+  /** `readOnly` leaves scrolling, zooming and lifting tapes: someone else's public note. */
+  | { type: 'init'; pages: NotePage[]; tone: Tone; theme: EngineTheme; tool: ActiveTool; stylusOnly: boolean; page?: string; readOnly?: boolean }
   | { type: 'page'; id: string; items: NoteItem[] }
   /** `uri` is a data: URI, or null when the file is missing. */
   | { type: 'asset'; id: string; uri: string | null }

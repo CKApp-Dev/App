@@ -1,6 +1,13 @@
 // The colours and sizes 筆記's tools offer. Each has a name for VoiceOver and
 // TalkBack, and every ink colour is at least 3:1 on all three papers.
+import type { EngineTheme } from './engine/protocol';
 import type { InkColor } from './model';
+
+/** What surrounds the pages on the canvas. */
+export const ENGINE_THEMES: Record<'light' | 'dark', EngineTheme> = {
+  light: { background: '#E4E7EE', tint: '#03328D' },
+  dark: { background: '#0B0C0F', tint: '#8EAEFF' },
+};
 
 export interface NamedColor {
   label: string;

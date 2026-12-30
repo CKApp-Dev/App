@@ -10,9 +10,10 @@ import { Row } from '@/ui';
 import type { RowMark } from '@/ui/types';
 
 import { requestImport } from './import-request';
-import { formatEdited, liveShare, TRASH_DAYS, type Note } from './model';
+import { creditLine, formatEdited, livePublic, liveShare, TRASH_DAYS, type Note } from './model';
 import { coverUri } from './note-covers';
-import { stopSharing } from './share';
+import { refreshPublicNotes } from './public-notes';
+import { stopSharing, unpublish } from './share';
 
 export const openNote = (id: string) => router.push({ pathname: '/note', params: { id } });
 
@@ -33,10 +34,17 @@ function deleteNote(note: Note) {
   useNotesStore.getState().setDeleted(note.id, Date.now());
   // Its code should stop too; offline, it stops when it expires.
   if (liveShare(note, Date.now())) stopSharing(note).catch(() => {});
+  const open = livePublic(note, Date.now());
+  // A public copy would stay up for months, so say when it did not come down.
+  if (open) {
+    unpublish(open.id).then(refreshPublicNotes, () => {
+      Alert.alert('這本筆記還是公開的', `「${note.title}」已從手機刪除，但無法連線取消公開。請稍後到「同學的公開筆記」的「我公開的」取消。`);
+    });
+  }
 }
 
 function confirmDelete(note: Note) {
-  Alert.alert('刪除筆記', `「${note.title}」會移到「最近刪除」，${TRASH_DAYS} 天內可以復原。`, [
+  Alert.alert('刪除筆記', `「${note.title}」會移到「最近刪除」，${TRASH_DAYS} 天內可以復原。${livePublic(note, Date.now()) ? '也會取消公開。' : ''}`, [
     { text: '取消', style: 'cancel' },
     { text: '刪除', style: 'destructive', onPress: () => deleteNote(note) },
   ]);
@@ -51,9 +59,11 @@ export function NoteRow({ note, now, mark, showFolder = false }: {
   showFolder?: boolean;
 }) {
   const facts = [
+    creditLine(note.origin),
     showFolder ? note.subject : '',
     `${note.pages.length} 頁`,
     formatEdited(note.updatedAt, now),
+    livePublic(note, now.getTime()) ? '公開中' : '',
     liveShare(note, now.getTime()) ? '分享中' : '',
   ].filter(Boolean);
   return (
@@ -92,8 +102,8 @@ export function NoteRow({ note, now, mark, showFolder = false }: {
         },
         {
           key: 'code',
-          label: '用代碼分享',
-          icon: icons.hashtag,
+          label: '分享給同學',
+          icon: icons.group,
           onPress: () => router.push({ pathname: '/note-share', params: { id: note.id } }),
         },
         { key: 'delete', label: '刪除', icon: icons.delete, destructive: true, onPress: () => confirmDelete(note) },

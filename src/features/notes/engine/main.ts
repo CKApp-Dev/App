@@ -71,6 +71,7 @@ let theme: EngineTheme = { background: '#E9EBF0', tint: '#03328D' };
 let tool: ActiveTool = { id: 'pen', pen: 'fountain', color: 'ink', width: 3 };
 let stylusOnly = false;
 let seenStylus = false;
+let readOnly = false;
 
 /** Each loaded page's items; a page not here is still on its way. */
 const contents = new Map<string, readonly NoteItem[]>();
@@ -87,7 +88,7 @@ function layout() {
     return at;
   });
   addButton = { x: docWidth / 2 - 170, y: y + 4, w: 340, h: ADD_HEIGHT - 20 };
-  docHeight = y + ADD_HEIGHT;
+  docHeight = readOnly ? y : y + ADD_HEIGHT;
 }
 
 function placeOf(id: string): Placed | undefined {
@@ -341,7 +342,7 @@ function paint() {
   const first = placed.findIndex(({ page }) => shown.has(page.id));
   if (first >= 0) for (const at of [placed[first - 1], placed[first + shown.size]]) if (at && !contents.has(at.page.id)) void needPage(at.page.id);
 
-  if (pages.length && intersects(addButton, visible)) {
+  if (pages.length && !readOnly && intersects(addButton, visible)) {
     ctx.save();
     ctx.translate(view.x, view.y);
     ctx.scale(view.scale, view.scale);
@@ -800,7 +801,7 @@ function begin(event: PointerEvent) {
   const { pointerId: pointer, clientX, clientY } = event;
   const doc = toDoc(clientX, clientY);
   const found = pageAt(doc.x, doc.y);
-  const drawing = event.pointerType !== 'touch' || !stylusOnly;
+  const drawing = !readOnly && (event.pointerType !== 'touch' || !stylusOnly);
   start = { x: clientX, y: clientY, time: event.timeStamp, tap: true };
   lastX = clientX;
   lastY = clientY;
@@ -1072,7 +1073,7 @@ function toggleTape(at: Placed, x: number, y: number): boolean {
 /** A touch that did not move, for what a tap means rather than a line. */
 function tapAt(clientX: number, clientY: number, drawing: boolean): boolean {
   const doc = toDoc(clientX, clientY);
-  if (contains(addButton, doc.x, doc.y)) {
+  if (!readOnly && contains(addButton, doc.x, doc.y)) {
     post({ type: 'addPage' });
     return true;
   }
@@ -1082,6 +1083,7 @@ function tapAt(clientX: number, clientY: number, drawing: boolean): boolean {
     return true;
   }
   const { at, x, y } = found;
+  if (readOnly) return toggleTape(at, x, y);
   if (tool.id === 'select') {
     const item = [...(contents.get(at.page.id) ?? [])].reverse().find((other) => hit(other, x, y, 8 / view.scale));
     select(item ? at.page.id : null, item ? [item.id] : []);
@@ -1375,7 +1377,7 @@ async function drawCover(message: Extract<ToEngine, { type: 'cover' }>) {
 window.receive = (message) => {
   switch (message.type) {
     case 'init':
-      ({ tone, theme, tool, stylusOnly } = message);
+      ({ tone, theme, tool, stylusOnly, readOnly = false } = message);
       pages = message.pages;
       layout();
       resize();

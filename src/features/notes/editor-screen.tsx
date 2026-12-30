@@ -126,7 +126,7 @@ function NoteEditor({ note, exportOnOpen }: { note: Note; exportOnOpen: boolean 
             disabled: busy,
             actions: [
               { key: 'pdf', label: '匯出 PDF', icon: icons.exportPdf, onPress: editor.startExport },
-              { key: 'code', label: '用代碼分享', icon: icons.hashtag, onPress: () => void editor.shareByCode() },
+              { key: 'code', label: '分享給同學', icon: icons.group, onPress: () => void editor.shareByCode() },
             ],
           },
           { kind: 'menu', key: 'more', label: '更多', icon: icons.more, disabled: busy, actions: menu },

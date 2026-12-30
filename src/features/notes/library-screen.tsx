@@ -126,6 +126,18 @@ export default function NotesScreen() {
           </Section>
         ) : null}
 
+        {!search ? (
+          <Section>
+            <Row
+              title="同學的公開筆記"
+              subtitle="看建中同學公開的筆記"
+              icon={icons.group}
+              accessory="chevron"
+              onPress={() => router.push('/(tabs)/campus/notes/public')}
+            />
+          </Section>
+        ) : null}
+
         {folders.some((folder) => folder.name) && !search ? (
           <Section title="資料夾">
             {folders.map((folder) => (

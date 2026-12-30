@@ -136,7 +136,7 @@ unit-tested). Platform kit files must not contain feature logic.
   `/categories`, `/youbike-picker`, `/metro-picker`, `/youbike-rename`,
   `/restaurant`, `/meet-editor`, `/note-editor`, `/note-paper`,
   `/note-cover`, `/note-folder`, `/note-import`, `/note-share`,
-  `/note-receive`, `/verify-student`) are modal routes: iOS page sheet with 取消 (left) and a
+  `/note-receive`, `/note-report`, `/verify-student`) are modal routes: iOS page sheet with 取消 (left) and a
   prominent 儲存 (right) in the navigation bar, or the tinted ✓ (完成) where
   nothing is saved; Android full-screen modal with a close icon (left) and a
   儲存 text button (right). Destructive actions are a `ButtonRow
@@ -477,10 +477,11 @@ pages and reports edits.
 
 - Library (`/campus/notes`): header search and a 新增 menu (新筆記 /
   匯入 PDF 講義 / 新資料夾 / 輸入分享代碼); Android FAB 新筆記. During a lesson,
-  Section "現在這節課" starts a note in that subject. Section "資料夾" (hidden while
+  Section "現在這節課" starts a note in that subject. Row 同學的公開筆記, then Section "資料夾" (hidden while
   searching), then every note: its cover, name, `數學 · 3 頁 · 今天 10:15`, a pin
-  toggle; actions 名稱與資料夾 / 封面 / 匯出 PDF / 用代碼分享 / 刪除; `分享中` while a
-  code works. Pinned first, then last edited. Search covers names, folders and
+  toggle; actions 名稱與資料夾 / 封面 / 匯出 PDF / 分享給同學 / 刪除; `公開中` while it is
+  public, `分享中` while a code works, and `小明 · CC BY-NC-ND 4.0` on a copy of
+  someone's public note. Pinned first, then last edited. Search covers names, folders and
   typed text, not handwriting.
 - Folders: a note is in one. Each timetable subject with notes has one, in the
   subject's colour and the timetable's order; then the student's own (新資料夾,
@@ -488,7 +489,7 @@ pages and reports edits.
   count and the covers of its two latest notes and opens the folder
   (`/campus/notes/folder?name=`), where 新筆記 and 匯入 PDF start in it. The
   student's own can be renamed and deleted; deleting one moves its notes to 其他.
-- Previews: every list of notes (library, folder, 最近刪除, 用代碼分享) shows the
+- Previews: every list of notes (library, folder, 最近刪除, 分享給同學, 同學的公開筆記) shows the
   note's cover in Row's `image` (48 × 68 pt), or the subject's mark until it is
   drawn. `note-covers.tsx` draws covers with the editor's canvas, out of sight,
   when a list comes on screen and a note has changed.
@@ -496,6 +497,7 @@ pages and reports edits.
   which follows the page), four designs with the note's name and folder (標籤,
   橫帶, 斜紋, 圓點) in eight colours, each at least 4.5:1 on white, or a photo. A
   cover is only for the lists: not a page, not in the PDF, not in a shared copy.
+  A public note is listed with it.
 - 最近刪除 (pushed, only while it holds something): 復原 / 永久刪除; a note is
   removed for good after 30 days.
 - 名稱與資料夾 (`/note-editor`, modal): name, folder, paper (橫線, 方格, 點陣, 空白,
@@ -506,7 +508,7 @@ pages and reports edits.
   paper chosen here is for new pages; one page's is changed at 這一頁的紙張
   (`/note-paper`, modal), where a tap applies it.
 - A note (`/note`, full screen, no swipe to dismiss as it would fight the pen):
-  header 關閉, 復原, 重做, a 分享 menu (匯出 PDF, 用代碼分享) and a 更多 menu
+  header 關閉, 復原, 重做, a 分享 menu (匯出 PDF, 分享給同學) and a 更多 menu
   (加一頁, this page's actions and paper, tapes, 名稱與資料夾, 封面). Pages scroll vertically with a page
   counter; 加一頁 is also a + button under the last page.
 - Tools (`toolbar.tsx`): 筆, 螢光筆, 橡皮擦, 選取, 打字, 遮字膠帶, 加入照片 and, after a
@@ -526,12 +528,32 @@ pages and reports edits.
   an edit.
 - Every ink colour is at least 3:1 on all three papers (tested). Black ink turns
   white on dark paper; a dark note is exported on white paper.
-- 用代碼分享 (`/note-share`, modal): 產生分享代碼 uploads a copy and shows its
+- 分享給同學 (`/note-share`, modal) has a switch, 公開給所有建中學生, and the
+  share code. Turning the switch on asks the student to agree to CC BY-NC-ND 4.0
+  and says who sees what, and to publish only their own work (naming the PDF
+  when one was imported); it then uploads a copy. 用最新內容更新 replaces it, and
+  turning the switch off deletes it. Up to 10 at a time, 180 days each. Deleting
+  the note takes it down.
+- 同學的公開筆記 (`/campus/notes/public`): `FilterChips` 全部 / 我公開的 / the
+  timetable's subjects, then the notes, newest first, 20 at a time: cover, title,
+  `小明 · CC BY-NC-ND 4.0`, `高二 · 數學 · 3 頁 · 今天 10:15`; actions 授權條款 /
+  不看這位同學的筆記 / 檢舉, or 取消公開 on one's own.
+- A public note (`/note-public`, full screen) opens on the editor's canvas,
+  read-only: scrolling, zooming and lifting tapes. 存到我的筆記 in the header
+  adds a copy to write on. The author and licence stay under the page and link to
+  the licence. A copy cannot be published or shared by code, as the licence does
+  not cover changed versions, and its PDF has the author and licence in the title.
+  A note received by code cannot be published either.
+- 檢舉 (`/note-report`, modal): a reason, an optional 200 characters, and a
+  switch to hide the author too. Three students' reports hide a note from
+  everyone but its author until an admin looks (CK-App-Admin
+  `firebase/students/README.md`).
+- 產生分享代碼 uploads a copy and shows its
   6-character code, with 傳給同學 (the system share sheet), 複製, 用最新內容重新分享
   (a new code) and 停止分享. A code works for 30 days, up to 10 notes at a time;
   deleting the note stops it. 輸入分享代碼 (`/note-receive`, modal) adds the copy
   to the classmate's own notes and opens it; later edits are not passed on.
-- Both need a verified 建中 student (`student-gate.tsx`): the same account as
+- All of these need a verified 建中 student (`student-gate.tsx`): the same account as
   建中卷王 and 約開會, verified over the sheet at `/verify-student`. The server
   checks it (CK-App-Admin `firebase/students` and `firestore.rules`). Writing and
   匯出 PDF need no account.

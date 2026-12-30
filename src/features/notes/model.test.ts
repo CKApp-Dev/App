@@ -22,7 +22,7 @@ import {
   trashDaysLeft,
   uniqueTitle,
   type Note,
-  type NoteItem,
+  type NoteItem, creditLine, exportTitle, livePublic, MAX_TITLE,
 } from './model';
 import { COVER_COLORS, INK_COLORS } from './palette';
 import { TONE_COLORS } from './engine/paper';
@@ -193,4 +193,21 @@ test.each(Object.entries(TONE_COLORS))('every ink is readable on %s paper', (_to
 
 test('the words on a cover are readable on its white label', () => {
   for (const { value } of COVER_COLORS) expect(contrast(value, '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
+});
+
+test('a copy of a public note is credited in lists and in its PDF', () => {
+  const origin = { author: '小明', license: 'CC BY-NC-ND 4.0' };
+  expect(creditLine(origin)).toBe('小明 · CC BY-NC-ND 4.0');
+  expect([creditLine(undefined), creditLine({ author: '小明' })]).toEqual(['', '']);
+  expect(exportTitle({ title: '數學', origin })).toBe('數學（小明，CC BY-NC-ND 4.0）');
+  expect(exportTitle({ title: '數學', origin: { author: '小明' } })).toBe('數學');
+  const long = exportTitle({ title: '長'.repeat(MAX_TITLE), origin: { ...origin, author: '名'.repeat(16) } });
+  expect(exportFileName(long)).toMatch(/名，CC BY-NC-ND 4\.0）\.pdf$/);
+});
+
+test('a public copy counts until it expires', () => {
+  const published = { id: 's', expiresAt: 100 };
+  const note = { published } as unknown as Parameters<typeof livePublic>[0];
+  expect(livePublic(note, 99)).toBe(published);
+  expect(livePublic(note, 100)).toBeNull();
 });

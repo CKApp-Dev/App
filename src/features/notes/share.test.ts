@@ -8,6 +8,7 @@ const mockParts = new Map<string, { data: string }>();
 const mockCalls: string[] = [];
 let mockFailPart = -1;
 let mockShares = 0;
+let mockCreated: object = {};
 
 jest.mock('@/lib/storage', () => {
   const { createJSONStorage } = jest.requireActual<typeof import('zustand/middleware')>('zustand/middleware');
@@ -27,10 +28,11 @@ jest.mock('firebase/firestore', () => ({
 jest.mock('@/features/study/api', () => ({
   errorMessage: () => '無法連線',
   isSignedOutError: () => false,
-  call: async (name: string, data: { shareId?: string; partCount?: number }) => {
+  call: async (name: string, data: { shareId?: string; partCount?: number; replaces?: string }) => {
     mockCalls.push(`${name} ${data.shareId ?? ''}`.trim());
+    if (name === 'noteShareCreate') mockCreated = data;
     if (name === 'noteShareCreate') return { shareId: `s${(mockShares += 1)}`, code: 'K7QF2M', expiresAt: 5 };
-    if (name === 'noteShareOpen') return { shareId: `s${mockShares}`, partCount: [...mockParts.keys()].filter((key) => key.includes(`/s${mockShares}/`)).length };
+    if (name === 'noteShareOpen') return { shareId: `s${mockShares}`, ownerName: '小明', partCount: [...mockParts.keys()].filter((key) => key.includes(`/s${mockShares}/`)).length };
     return { ok: true };
   },
 }));
@@ -51,7 +53,7 @@ jest.mock('./files', () => {
   };
 });
 
-const { receiveNote, shareNote, shareProblem, stopSharing } = jest.requireActual<typeof import('./share')>('./share');
+const { download, publishNote, receiveNote, saveCopy, shareNote, shareProblem, stopSharing, unpublish } = jest.requireActual<typeof import('./share')>('./share');
 const { useNotesStore } = jest.requireActual<typeof import('@/store/notes')>('@/store/notes');
 
 const items: NoteItem[] = [
@@ -88,6 +90,7 @@ test('a shared note arrives as a separate copy with its own pictures', async () 
   const copy = find(await receiveNote('K7QF2M', () => {}));
   expect(copy).toMatchObject({ title: '物理 (2)', subject: '物理', paper: 'grid', tone: 'cream', pages: [{ paper: 'grid' }, { paper: 'blank', h: 600 }] });
   expect(copy.share).toBeUndefined();
+  expect(copy.origin).toEqual({ author: '小明' });
   expect(copy.pages.map((page) => page.id)).not.toContain('p1');
   expect(Object.values(copy.text)).toEqual(['牛頓']);
   const [text, image] = mockFiles.get(`${copy.id}/${copy.pages[0].id}`) as NoteItem[];
@@ -106,12 +109,12 @@ test('an upload that fails is taken down, and the old code is kept', async () =>
   expect(find(id).share).toEqual(before);
 });
 
-test('sharing again stops the old code; stopping forgets it', async () => {
+test('sharing again takes over from the old code; stopping forgets it', async () => {
   const id = makeNote();
   await shareNote(find(id), () => {});
   const old = find(id).share!.id;
   await shareNote(find(id), () => {});
-  expect(mockCalls).toContain(`noteShareStop ${old}`);
+  expect(mockCreated).toMatchObject({ replaces: old });
   await stopSharing(find(id));
   expect(find(id).share).toBeUndefined();
 });
@@ -124,4 +127,35 @@ test('a copy that was taken down midway says so', async () => {
   expect(shareProblem(failure)).toBe('這本筆記已經停止分享。');
   expect(useNotesStore.getState().notes).toHaveLength(1);
   expect(shareProblem(new TypeError('x is undefined'))).toBe('無法連線');
+});
+
+test('a note is made public under the licence, brought up to date and taken down', async () => {
+  const id = makeNote();
+  mockFiles.set(`${id}/cover.jpg`, '/9j/');
+  useNotesStore.getState().setCover(id, { asset: 'cover.jpg', key: 'k' });
+  await publishNote(find(id), () => {});
+  expect(mockCreated).toMatchObject({ public: true, license: 'CC BY-NC-ND 4.0', cover: '/9j/', title: '物理' });
+  const first = find(id).published!.id;
+  expect(find(id).share).toBeUndefined();
+  await publishNote(find(id), () => {});
+  expect(mockCreated).toMatchObject({ replaces: first });
+  await unpublish(find(id).published!.id);
+  expect(find(id).published).toBeUndefined();
+});
+
+test('a copy of a public note keeps its author and is not passed on', async () => {
+  const id = makeNote();
+  await publishNote(find(id), () => {});
+  const { id: shareId } = find(id).published!;
+  const origin = { author: '小明', license: 'CC BY-NC-ND 4.0' };
+  const copy = find(saveCopy(await download(shareId, 1, () => {}), origin));
+  expect(copy.origin).toEqual(origin);
+  mockCalls.length = 0;
+  await expect(publishNote(copy, () => {})).rejects.toThrow('自己寫的');
+  await expect(shareNote(copy, () => {})).rejects.toThrow('不能再分享');
+  // One from a code may go on by code, but its author decides whether it is public.
+  const given = { ...copy, origin: { author: '小明' } };
+  await expect(publishNote(given, () => {})).rejects.toThrow('自己寫的');
+  expect(mockCalls).toEqual([]);
+  await shareNote(given, () => {});
 });
