@@ -275,7 +275,7 @@ export function ProfileFormScreen({ mode }: { mode: "verify" | "edit" }) {
           placeholder="例如 7"
         />
       </Section>
-      <Section title="基本資料" footer="暱稱會顯示在群組和排行裡，打開你分享的筆記的同學也看得到。最多 16 個字。">
+      <Section title="基本資料" footer="暱稱會顯示在群組和排行裡，打開你分享或公開的筆記的同學也看得到。最多 16 個字。">
         <TextFieldRow
           label="姓名"
           value={form.name}

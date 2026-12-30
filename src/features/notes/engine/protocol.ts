@@ -1,7 +1,7 @@
 // The messages between the app and the canvas in its WebView. The app holds
 // the note (session.ts) and the canvas draws and edits it: pages and images
 // are asked for as they come into view, and each edit comes back as a patch.
-import type { InkColor, ItemPatch, NoteItem, NotePage, StrokeTool, Tone } from '../model';
+import type { CoverStyle, InkColor, ItemPatch, NoteItem, NotePage, StrokeTool, Tone } from '../model';
 
 export type ToolId = 'pen' | 'highlighter' | 'eraser' | 'select' | 'text' | 'tape';
 
@@ -24,8 +24,16 @@ export interface EngineTheme {
 
 export type SelectionAction = 'delete' | 'duplicate' | 'front' | 'back' | 'edit' | 'clear' | { color: InkColor };
 
+/** A cover the student chose, with the words a design shows. */
+export interface CoverFront {
+  style: CoverStyle;
+  title: string;
+  folder: string;
+}
+
 export type ToEngine =
-  | { type: 'init'; pages: NotePage[]; tone: Tone; theme: EngineTheme; tool: ActiveTool; stylusOnly: boolean; page?: string }
+  /** `readOnly` leaves scrolling, zooming and lifting tapes: someone else's public note. */
+  | { type: 'init'; pages: NotePage[]; tone: Tone; theme: EngineTheme; tool: ActiveTool; stylusOnly: boolean; page?: string; readOnly?: boolean }
   | { type: 'page'; id: string; items: NoteItem[] }
   /** `uri` is a data: URI, or null when the file is missing. */
   | { type: 'asset'; id: string; uri: string | null }
@@ -43,7 +51,13 @@ export type ToEngine =
   | { type: 'selection'; action: SelectionAction }
   /** Finish typed text; answered with `flushed` once every patch is sent. */
   | { type: 'flush'; token: number }
-  | { type: 'export'; title: string };
+  | { type: 'export'; title: string }
+  /**
+   * Draws a small picture for a list of notes, papers or covers: `front`, or
+   * without it `page`, which need not be one of the note's. `print` over 1
+   * prints the paper heavier.
+   */
+  | { type: 'cover'; key: string; page: NotePage; tone: Tone; items: NoteItem[]; print?: number; front?: CoverFront };
 
 export interface EngineState {
   canUndo: boolean;
@@ -71,6 +85,8 @@ export type FromEngine =
   /** The PDF in base64, in order; `last` ends it. */
   | { type: 'exportChunk'; data: string; first: boolean; last: boolean }
   | { type: 'exportFailed'; message: string }
+  /** A JPEG in base64. */
+  | { type: 'cover'; key: string; data: string }
   | { type: 'error'; message: string };
 
 export type ToImporter =

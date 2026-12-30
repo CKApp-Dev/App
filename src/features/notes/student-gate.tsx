@@ -23,7 +23,7 @@ export function StudentGate({ title, description, children }: { title: string; d
           <Notice
             tone="error"
             title="無法連線"
-            message="用代碼分享筆記要連上網路。"
+            message="分享和看同學的筆記要連上網路。"
             action={{ label: '重試', onPress: () => void startStudentSession() }}
           />
         </Section>

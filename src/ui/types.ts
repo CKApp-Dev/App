@@ -143,6 +143,14 @@ export interface RowProps {
   dotColor?: HexColor;
   /** `dotColor` as a small rounded square: a calendar event. @default 'dot' */
   dotShape?: 'dot' | 'square';
+  /**
+   * A small upright picture before the title, e.g. a note's first page: a
+   * file: URI, fitted into `ROW_IMAGE`. Decorative; takes the place of `icon`,
+   * `dotColor` and `mark`.
+   */
+  image?: string;
+  /** Smaller pictures after the title, e.g. the notes in a folder. Decorative. */
+  trailingImages?: readonly string[];
   /** A leading text mark (考, a date, a period badge). Ignored when `icon` is set. */
   mark?: RowMark;
   /** Secondary text after the title on its line, e.g. a nickname (林乾). */

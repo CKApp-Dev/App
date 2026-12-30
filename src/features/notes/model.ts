@@ -106,7 +106,7 @@ export interface NotePage {
 export interface Note {
   id: string;
   title: string;
-  /** A 課表 subject, or '' for none. */
+  /** The folder it is in: a 課表 subject, a folder the student made, or '' for neither. */
   subject: string;
   /** What 加一頁 adds. */
   paper: PaperId;
@@ -121,13 +121,51 @@ export interface Note {
   text: Record<string, string>;
   /** The code it was last shared with. */
   share?: NoteShare;
+  /** Its public copy, which every verified student can read. */
+  published?: PublishedNote;
+  /** Whose note this is a copy of; undefined for the student's own. */
+  origin?: NoteOrigin;
+  /** The cover the student chose; without one it is the first page. */
+  coverStyle?: CoverStyle;
+  /** The cover as a small picture in the note's folder, and the `coverKey` it was drawn for. */
+  cover?: { asset: string; key: string };
 }
+
+/** The designs a cover can have (drawn by engine/cover.ts). */
+export const COVER_PATTERNS = [
+  { id: 'label', label: '標籤' },
+  { id: 'band', label: '橫帶' },
+  { id: 'stripes', label: '斜紋' },
+  { id: 'dots', label: '圓點' },
+] as const;
+export type CoverPattern = (typeof COVER_PATTERNS)[number]['id'];
+
+export type CoverStyle =
+  | { kind: 'design'; pattern: CoverPattern; color: string }
+  /** File name in the note's folder. */
+  | { kind: 'photo'; asset: string };
 
 export interface NoteShare {
   id: string;
   code: string;
   expiresAt: number;
 }
+
+export interface PublishedNote {
+  id: string;
+  expiresAt: number;
+}
+
+export interface NoteOrigin {
+  /** The nickname of who wrote it. */
+  author: string;
+  /** Set when it was public: the licence it came with. */
+  license?: string;
+}
+
+/** What a student agrees to license a public note under; firebase/students (CK-App-Admin) checks it. */
+export const NOTE_LICENSE = 'CC BY-NC-ND 4.0';
+export const NOTE_LICENSE_URL = 'https://creativecommons.org/licenses/by-nc-nd/4.0/deed.zh-hant';
 
 /** The change one edit makes to a page: `add` holds each item's final index. */
 export interface ItemPatch {
@@ -209,12 +247,36 @@ export function searchNotes(notes: readonly Note[], query: string): Note[] {
   });
 }
 
-/** The subjects that have notes, in the timetable's order, then any others; '' (其他) last. */
-export function subjectsInUse(notes: readonly Note[], timetable: readonly string[]): string[] {
+export interface NoteFolder {
+  /** '' for 其他. */
+  name: string;
+  /** Its notes, in the order given. */
+  notes: Note[];
+}
+
+/**
+ * 筆記's folders: the timetable's subjects that have notes, in its order, the
+ * ones the student made (`made`, empty ones too), any other a note is in, e.g.
+ * last semester's subject, and 其他 last.
+ */
+export function noteFolders(notes: readonly Note[], timetable: readonly string[], made: readonly string[]): NoteFolder[] {
   const used = new Set(notes.map((note) => note.subject));
-  const known = timetable.filter((subject) => used.has(subject));
-  const others = [...used].filter((subject) => subject !== '' && !timetable.includes(subject)).sort();
-  return [...known, ...others, ...(used.has('') ? [''] : [])];
+  const names = [
+    ...timetable.filter((name) => used.has(name) || made.includes(name)),
+    ...made.filter((name) => !timetable.includes(name)),
+    ...[...used].filter((name) => name !== '' && !timetable.includes(name) && !made.includes(name)).sort(),
+    ...(used.has('') ? [''] : []),
+  ];
+  return names.map((name) => ({ name, notes: notes.filter((note) => note.subject === name) }));
+}
+
+/** As long as a shared note's folder may be (firebase/students). */
+export const MAX_FOLDER = 20;
+
+/** Why a folder cannot take `name` (already trimmed), or null. */
+export function folderProblem(name: string, folders: readonly Pick<NoteFolder, 'name'>[]): string | null {
+  if (!name) return '請輸入資料夾名稱。';
+  return name === NO_SUBJECT_LABEL || folders.some((folder) => folder.name === name) ? `已經有「${name}」這個資料夾。` : null;
 }
 
 /** Days a note stays in 最近刪除. */
@@ -260,7 +322,35 @@ export function liveShare(note: Note, now: number): NoteShare | null {
   return note.share && note.share.expiresAt > now ? note.share : null;
 }
 
-export function shareDaysLeft(share: NoteShare, now: number): number {
+/** The note's public copy until it expires. */
+export function livePublic(note: Note, now: number): PublishedNote | null {
+  return note.published && note.published.expiresAt > now ? note.published : null;
+}
+
+/** Only a student's own work can be made public. */
+export function canPublish(note: Note): boolean {
+  return !note.origin;
+}
+
+/** A public note's licence has no permission for changed versions, and a copy can be written on, so it is not passed on. */
+export function canShare(note: Note): boolean {
+  return !note.origin?.license;
+}
+
+/** e.g. 小明 · CC BY-NC-ND 4.0, for a copy of a public note; '' for any other note. */
+export function creditLine(origin: NoteOrigin | undefined): string {
+  return origin?.license ? `${origin.author} · ${origin.license}` : '';
+}
+
+/** The title an exported PDF carries: a copy of a public note names its author and licence. */
+export function exportTitle(note: Pick<Note, 'title' | 'origin'>): string {
+  const { origin } = note;
+  if (!origin?.license) return note.title;
+  const credit = `（${origin.author}，${origin.license}）`;
+  return note.title.slice(0, MAX_TITLE - credit.length) + credit;
+}
+
+export function shareDaysLeft(share: Pick<NoteShare, 'expiresAt'>, now: number): number {
   return Math.max(0, Math.ceil((share.expiresAt - now) / DAY_MS));
 }
 
@@ -273,4 +363,19 @@ export function cleanShareCode(value: string): string {
 /** The message that sends a code to a classmate. */
 export function shareText(title: string, code: string): string {
   return `我用 CK APP 分享了筆記「${title}」。\n代碼：${code}\n打開 CK APP → 校園 → 筆記 → ＋ → 輸入分享代碼（限建中學生）。`;
+}
+
+/** Changes whenever the note's cover may look different. */
+export function coverKey(note: Note): string {
+  const { coverStyle: style } = note;
+  // Writing in the note changes neither of these.
+  if (style?.kind === 'photo') return `photo ${style.asset}`;
+  if (style) return JSON.stringify([style.pattern, style.color, note.title, note.subject]);
+  const page = note.pages[0];
+  return [page?.id, page?.paper, note.tone, note.updatedAt].join(' ');
+}
+
+/** The first note whose cover is missing or out of date, leaving out those in `failed` (by `coverKey`). */
+export function nextCover(notes: readonly Note[], failed: readonly string[]): Note | undefined {
+  return notes.find((note) => note.pages.length > 0 && note.cover?.key !== coverKey(note) && !failed.includes(coverKey(note)));
 }

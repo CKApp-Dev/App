@@ -16,10 +16,13 @@ import {
 import {
   accessibilityAddTraits,
   accessibilityElement,
+  accessibilityHidden,
   accessibilityLabel,
   accessibilityValue,
+  aspectRatio,
   background,
   buttonStyle,
+  clipShape,
   contentShape,
   controlSize,
   disabled as disabledModifier,
@@ -33,6 +36,7 @@ import {
   monospacedDigit,
   multilineTextAlignment,
   padding,
+  resizable,
   shapes,
   strokeBorder,
   tint,
@@ -44,6 +48,7 @@ import { PlatformColor } from 'react-native';
 
 import { usePalette } from '@/theme/palette';
 
+import { ROW_IMAGE, ROW_TRAILING_IMAGE } from '../logo';
 import type {
   ButtonRowProps,
   CheckRowProps,
@@ -94,6 +99,8 @@ export function Row({
   dotColor,
   dotShape = 'dot',
   mark,
+  image,
+  trailingImages,
   titleAside,
   subtitleDotColor,
   note,
@@ -140,7 +147,7 @@ export function Row({
 
   const content = (extra: ModifierConfig[]) => (
     <HStack spacing={12} modifiers={[FULL_ROW, ...extra]}>
-      <RowLeading icon={icon} iconColor={iconColor} dotColor={dotColor} dotShape={dotShape} mark={mark} dimmed={disabled} />
+      {image ? <RowPicture uri={image} {...ROW_IMAGE} /> : <RowLeading icon={icon} iconColor={iconColor} dotColor={dotColor} dotShape={dotShape} mark={mark} dimmed={disabled} />}
       <VStack alignment="leading" spacing={2} modifiers={[layoutPriority(1)]}>
         {tags?.length ? (
           <HStack spacing={4} modifiers={[padding({ bottom: 2 })]}>
@@ -178,6 +185,11 @@ export function Row({
         {footerContent(footer, detailStyle)}
       </VStack>
       <Spacer minLength={8} />
+      {trailingImages?.length ? (
+        <HStack spacing={4}>
+          {trailingImages.map((uri) => <RowPicture key={uri} uri={uri} {...ROW_TRAILING_IMAGE} />)}
+        </HStack>
+      ) : null}
       {detail ? (
         <Text
           modifiers={[
@@ -414,6 +426,22 @@ function statusColor(color: HexColor | StatusColor) {
 
 /** The leading column's width for dots and glyphs: CheckRow's circle, so titles line up in mixed lists. */
 const LEADING_COLUMN = 24;
+
+/** A picture file fitted into a box, for Row's `image` and `trailingImages`. */
+function RowPicture({ uri, width, height }: { uri: string; width: number; height: number }) {
+  return (
+    <Image
+      uiImage={uri}
+      modifiers={[
+        resizable(),
+        aspectRatio({ contentMode: 'fit' }),
+        clipShape('roundedRectangle', 3),
+        frame({ width, height }),
+        accessibilityHidden(true),
+      ]}
+    />
+  );
+}
 
 function RowLeading({ icon, iconColor, dotColor, dotShape, mark, dimmed }: {
   icon?: IconValue;

@@ -75,6 +75,23 @@ export function saveJpeg(note: string, base64: string): string {
   return asset;
 }
 
+/** Replaces the note's cover and returns its file name, a new one so that no list shows the last picture. */
+export function saveCover(note: string, base64: string, before: string | undefined): string {
+  const asset = saveJpeg(note, base64);
+  if (before) deleteJpeg(note, before);
+  return asset;
+}
+
+export function deleteJpeg(note: string, asset: string) {
+  const file = new File(Paths.document, 'notes', note, asset);
+  if (file.exists) file.delete();
+}
+
+/** Where a JPEG in the note's folder is; asked for each time, as an update of the app moves its folder on iOS. */
+export function jpegUri(note: string, asset: string): string {
+  return new File(Paths.document, 'notes', note, asset).uri;
+}
+
 /** Copies a photo into the note, scaled down to what a page can show. */
 export async function savePhoto(note: string, uri: string, width: number, height: number): Promise<{ asset: string; uri: string; ratio: number }> {
   const context = ImageManipulator.manipulate(uri);
@@ -92,6 +109,20 @@ export async function loadHtml(module: number): Promise<string> {
   const asset = await Asset.fromModule(module).downloadAsync();
   if (!asset.localUri) throw new Error('The notes page is not in this build.');
   return new File(asset.localUri).text();
+}
+
+/** Keeps a public note's cover in the cache and returns its URI. A public copy never changes, so once is enough. */
+export function publicCover(shareId: string, base64: string): string | undefined {
+  try {
+    const folder = new Directory(Paths.cache, 'public-notes');
+    if (!folder.exists) folder.create({ intermediates: true, idempotent: true });
+    const file = new File(folder, `${shareId}.jpg`);
+    if (!file.exists) file.write(base64, { encoding: 'base64' });
+    return file.uri;
+  } catch {
+    // No room: the list does without the picture.
+    return undefined;
+  }
 }
 
 /** An empty file in the cache for 匯出 PDF to fill, replacing an earlier one. */

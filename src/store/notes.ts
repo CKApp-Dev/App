@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import type { ToolId } from '@/features/notes/engine/protocol';
-import { MAX_TITLE, newId, newPage, type InkColor, type Note, type NotePage, type NoteShare, type PaperId, type Tone } from '@/features/notes/model';
+import { MAX_TITLE, newId, newPage, type InkColor, type Note, type NoteOrigin, type NotePage, type NoteShare, type PaperId, type PublishedNote, type Tone } from '@/features/notes/model';
 import { persistStorage } from '@/lib/storage';
 
 /** The pens as they were last left, shared by every note. */
@@ -30,17 +30,28 @@ export interface NoteDetails {
 interface NotesState {
   /** Every note, deleted ones (最近刪除) included. What is drawn on the pages is in files (features/notes/files.ts). */
   notes: Note[];
+  /** Folders the student made, in that order. The timetable's subjects are folders without being here. */
+  folders: string[];
   toolbox: Toolbox;
   /** Paper and colour of the last note made, for the next one. */
   lastPaper: { paper: PaperId; tone: Tone };
   /** Adds a note and returns its id. Without `pages` it starts with one page. */
   addNote: (details: NoteDetails, pages?: NotePage[], id?: string) => string;
   /** Adds the copy of a note a classmate shared, with the typed text of its pages. */
-  addReceived: (details: NoteDetails, pages: NotePage[], text: Record<string, string>, id: string) => void;
+  addReceived: (details: NoteDetails, pages: NotePage[], text: Record<string, string>, id: string, origin: NoteOrigin) => void;
   updateDetails: (id: string, details: Partial<NoteDetails>) => void;
   setPinned: (id: string, pinned: boolean) => void;
   setPages: (id: string, pages: NotePage[]) => void;
   setShare: (id: string, share: NoteShare | null) => void;
+  setPublished: (id: string, published: PublishedNote | null) => void;
+  setCover: (id: string, cover: NonNullable<Note['cover']>) => void;
+  /** Undefined for the first page. */
+  setCoverStyle: (id: string, style: Note['coverStyle']) => void;
+  addFolder: (name: string) => void;
+  /** Renames a folder and moves its notes, deleted ones too, along with it. */
+  renameFolder: (from: string, to: string) => void;
+  /** Removes a folder; its notes go to 其他. */
+  removeFolder: (name: string) => void;
   /** A page was saved: `text` is what is typed on it, for search. */
   pageSaved: (id: string, page: string, text: string) => void;
   /** Moves a note to 最近刪除, or back with null. */
@@ -83,6 +94,7 @@ export const useNotesStore = create<NotesState>()(
       };
       return {
         notes: [],
+        folders: [],
         toolbox: DEFAULT_TOOLBOX,
         lastPaper: { paper: 'lined', tone: 'white' },
         addNote: (details, pages, id = newId()) => {
@@ -91,8 +103,23 @@ export const useNotesStore = create<NotesState>()(
           return id;
         },
         // Not `lastPaper`: that is the student's own choice.
-        addReceived: (details, pages, text, id) => set((state) => ({ notes: [...state.notes, { ...newNote(details, id, pages), text }] })),
+        addReceived: (details, pages, text, id, origin) => set((state) => ({ notes: [...state.notes, { ...newNote(details, id, pages), text, origin }] })),
         setShare: (id, share) => change(id, (note) => ({ ...note, share: share ?? undefined })),
+        setPublished: (id, published) => change(id, (note) => ({ ...note, published: published ?? undefined })),
+        setCover: (id, cover) => change(id, (note) => ({ ...note, cover })),
+        setCoverStyle: (id, coverStyle) => change(id, (note) => ({ ...note, coverStyle })),
+        addFolder: (name) => set((state) => (state.folders.includes(name) ? state : { folders: [...state.folders, name] })),
+        renameFolder: (from, to) =>
+          set((state) => ({
+            // One that only its notes made, e.g. last semester's subject, becomes the student's.
+            folders: state.folders.includes(from) ? state.folders.map((name) => (name === from ? to : name)) : [...state.folders, to],
+            notes: state.notes.map((note) => (note.subject === from ? { ...note, subject: to } : note)),
+          })),
+        removeFolder: (removed) =>
+          set((state) => ({
+            folders: state.folders.filter((name) => name !== removed),
+            notes: state.notes.map((note) => (note.subject === removed ? { ...note, subject: '' } : note)),
+          })),
         updateDetails: (id, details) => change(id, (note) => ({ ...note, ...details })),
         setPinned: (id, pinned) => change(id, (note) => ({ ...note, pinned })),
         setPages: (id, pages) => {
@@ -118,10 +145,10 @@ export const useNotesStore = create<NotesState>()(
       name: 'ck.notes',
       storage: persistStorage,
       version: 1,
-      partialize: ({ notes, toolbox, lastPaper }) => ({ notes, toolbox, lastPaper }),
+      partialize: ({ notes, folders, toolbox, lastPaper }) => ({ notes, folders, toolbox, lastPaper }),
       // A setting added to the toolbox later starts at its default.
       merge: (persisted, current) => {
-        const saved = (persisted ?? {}) as Partial<Pick<NotesState, 'notes' | 'toolbox' | 'lastPaper'>>;
+        const saved = (persisted ?? {}) as Partial<Pick<NotesState, 'notes' | 'folders' | 'toolbox' | 'lastPaper'>>;
         return { ...current, ...saved, toolbox: { ...current.toolbox, ...saved.toolbox } };
       },
     },

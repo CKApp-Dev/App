@@ -5,3 +5,7 @@
  */
 export const LOGO = require('@/assets/images/logo.png') as number;
 export const LOGO_SIZE = { width: 144, height: 110 } as const;
+
+/** The box of Row's `image` and of each of its `trailingImages` (A4's shape). */
+export const ROW_IMAGE = { width: 48, height: 68 } as const;
+export const ROW_TRAILING_IMAGE = { width: 28, height: 40 } as const;
