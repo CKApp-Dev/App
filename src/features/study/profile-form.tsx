@@ -154,7 +154,7 @@ export function ProfileFormScreen({ mode }: { mode: "verify" | "edit" }) {
     void attempt(async () => {
       await studyApi.verifyCode(cleanStudentId(studentId), code);
       await refreshStudentClaim();
-      AccessibilityInfo.announceForAccessibility("驗證完成，歡迎來到建中卷王");
+      AccessibilityInfo.announceForAccessibility("驗證完成");
       router.back();
     });
   }
@@ -275,7 +275,7 @@ export function ProfileFormScreen({ mode }: { mode: "verify" | "edit" }) {
           placeholder="例如 7"
         />
       </Section>
-      <Section title="基本資料" footer="暱稱會顯示在群組和排行裡，最多 16 個字。">
+      <Section title="基本資料" footer="暱稱會顯示在群組和排行裡，打開你分享的筆記的同學也看得到。最多 16 個字。">
         <TextFieldRow
           label="姓名"
           value={form.name}

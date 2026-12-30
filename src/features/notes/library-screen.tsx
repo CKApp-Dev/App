@@ -20,6 +20,7 @@ import {
   expiredNotes,
   formatEdited,
   libraryNotes,
+  liveShare,
   NO_SUBJECT_LABEL,
   searchNotes,
   subjectsInUse,
@@ -27,6 +28,7 @@ import {
   uniqueTitle,
   type Note,
 } from './model';
+import { stopSharing } from './share';
 import { useCurrentSubject, useSubjects } from './use-subjects';
 
 const ANDROID = process.env.EXPO_OS === 'android';
@@ -37,10 +39,16 @@ type SearchTextHandler = NonNullable<ComponentProps<typeof Stack.SearchBar>['onC
 
 const openNote = (id: string) => router.push({ pathname: '/note', params: { id } });
 
+function deleteNote(note: Note) {
+  useNotesStore.getState().setDeleted(note.id, Date.now());
+  // Its code should stop too; offline, it stops when it expires.
+  if (liveShare(note, Date.now())) stopSharing(note).catch(() => {});
+}
+
 function confirmDelete(note: Note) {
   Alert.alert('刪除筆記', `「${note.title}」會移到「最近刪除」，${TRASH_DAYS} 天內可以復原。`, [
     { text: '取消', style: 'cancel' },
-    { text: '刪除', style: 'destructive', onPress: () => useNotesStore.getState().setDeleted(note.id, Date.now()) },
+    { text: '刪除', style: 'destructive', onPress: () => deleteNote(note) },
   ]);
 }
 
@@ -115,6 +123,7 @@ export default function NotesScreen() {
             actions: [
               { key: 'note', label: '新筆記', icon: icons.newNote, onPress: create },
               { key: 'pdf', label: '匯入 PDF 講義', icon: icons.pdf, onPress: () => void pickPdf(newSubject) },
+              { key: 'code', label: '輸入分享代碼', icon: icons.hashtag, onPress: () => router.push('/note-receive') },
             ],
           },
         ]}
@@ -161,7 +170,7 @@ export default function NotesScreen() {
               <Row
                 key={note.id}
                 title={note.title}
-                subtitle={[note.subject, `${note.pages.length} 頁`, formatEdited(note.updatedAt, now)].filter(Boolean).join(' · ')}
+                subtitle={[note.subject, `${note.pages.length} 頁`, formatEdited(note.updatedAt, now), liveShare(note, now.getTime()) ? '分享中' : ''].filter(Boolean).join(' · ')}
                 mark={subjects.mark(note.subject)}
                 accessibilityLabel={[note.title, note.subject, `${note.pages.length} 頁`, formatEdited(note.updatedAt, now), note.pinned ? '已釘選' : '']
                   .filter(Boolean)
@@ -180,6 +189,18 @@ export default function NotesScreen() {
                     label: '名稱與科目',
                     icon: icons.edit,
                     onPress: () => router.push({ pathname: '/note-editor', params: { id: note.id } }),
+                  },
+                  {
+                    key: 'pdf',
+                    label: '匯出 PDF',
+                    icon: icons.exportPdf,
+                    onPress: () => router.push({ pathname: '/note', params: { id: note.id, export: '1' } }),
+                  },
+                  {
+                    key: 'code',
+                    label: '用代碼分享',
+                    icon: icons.hashtag,
+                    onPress: () => router.push({ pathname: '/note-share', params: { id: note.id } }),
                   },
                   { key: 'delete', label: '刪除', icon: icons.delete, destructive: true, onPress: () => confirmDelete(note) },
                 ]}

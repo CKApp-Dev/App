@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import type { ToolId } from '@/features/notes/engine/protocol';
-import { MAX_TITLE, newId, newPage, type InkColor, type Note, type NotePage, type PaperId, type Tone } from '@/features/notes/model';
+import { MAX_TITLE, newId, newPage, type InkColor, type Note, type NotePage, type NoteShare, type PaperId, type Tone } from '@/features/notes/model';
 import { persistStorage } from '@/lib/storage';
 
 /** The pens as they were last left, shared by every note. */
@@ -35,9 +35,12 @@ interface NotesState {
   lastPaper: { paper: PaperId; tone: Tone };
   /** Adds a note and returns its id. Without `pages` it starts with one page. */
   addNote: (details: NoteDetails, pages?: NotePage[], id?: string) => string;
+  /** Adds the copy of a note a classmate shared, with the typed text of its pages. */
+  addReceived: (details: NoteDetails, pages: NotePage[], text: Record<string, string>, id: string) => void;
   updateDetails: (id: string, details: Partial<NoteDetails>) => void;
   setPinned: (id: string, pinned: boolean) => void;
   setPages: (id: string, pages: NotePage[]) => void;
+  setShare: (id: string, share: NoteShare | null) => void;
   /** A page was saved: `text` is what is typed on it, for search. */
   pageSaved: (id: string, page: string, text: string) => void;
   /** Moves a note to 最近刪除, or back with null. */
@@ -62,26 +65,34 @@ export const useNotesStore = create<NotesState>()(
     (set) => {
       const change = (id: string, update: (note: Note) => Note) =>
         set((state) => ({ notes: state.notes.map((note) => (note.id === id ? update(note) : note)) }));
+      const newNote = ({ title, subject, paper, tone }: NoteDetails, id: string, pages: NotePage[]): Note => {
+        const now = Date.now();
+        return {
+          id,
+          title: title.trim().slice(0, MAX_TITLE),
+          subject,
+          paper,
+          tone,
+          pages,
+          createdAt: now,
+          updatedAt: now,
+          pinned: false,
+          deletedAt: null,
+          text: {},
+        };
+      };
       return {
         notes: [],
         toolbox: DEFAULT_TOOLBOX,
         lastPaper: { paper: 'lined', tone: 'white' },
         addNote: (details, pages, id = newId()) => {
-          const now = Date.now();
-          const note: Note = {
-            ...details,
-            title: details.title.trim().slice(0, MAX_TITLE),
-            id,
-            pages: pages?.length ? pages : [newPage(details.paper)],
-            createdAt: now,
-            updatedAt: now,
-            pinned: false,
-            deletedAt: null,
-            text: {},
-          };
+          const note = newNote(details, id, pages?.length ? pages : [newPage(details.paper)]);
           set((state) => ({ notes: [...state.notes, note], lastPaper: { paper: details.paper, tone: details.tone } }));
           return id;
         },
+        // Not `lastPaper`: that is the student's own choice.
+        addReceived: (details, pages, text, id) => set((state) => ({ notes: [...state.notes, { ...newNote(details, id, pages), text }] })),
+        setShare: (id, share) => change(id, (note) => ({ ...note, share: share ?? undefined })),
         updateDetails: (id, details) => change(id, (note) => ({ ...note, ...details })),
         setPinned: (id, pinned) => change(id, (note) => ({ ...note, pinned })),
         setPages: (id, pages) => {

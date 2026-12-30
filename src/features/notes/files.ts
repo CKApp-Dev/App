@@ -53,6 +53,12 @@ export function deleteNoteFiles(note: string) {
   if (folder.exists) folder.delete();
 }
 
+/** A JPEG in the note's folder in base64, or null when it is gone. */
+export function readJpeg(note: string, asset: string): string | null {
+  const file = new File(noteFolder(note), asset);
+  return file.exists ? file.base64Sync() : null;
+}
+
 /** A JPEG in the note's folder as a data: URI, or null when it is gone. */
 export async function readImage(note: string, asset: string): Promise<string | null> {
   try {
@@ -62,7 +68,8 @@ export async function readImage(note: string, asset: string): Promise<string | n
   }
 }
 
-export function savePdfPage(note: string, base64: string): string {
+/** Saves a PDF's page, or a picture of a shared note, and returns its file name. */
+export function saveJpeg(note: string, base64: string): string {
   const asset = `${newId()}.jpg`;
   new File(noteFolder(note), asset).write(base64, { encoding: 'base64' });
   return asset;

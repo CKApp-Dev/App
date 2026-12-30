@@ -2,16 +2,19 @@ import { describe, expect, test } from '@jest/globals';
 
 import {
   applyPatch,
+  cleanShareCode,
   defaultTitle,
   diffItems,
   expiredNotes,
   exportFileName,
   formatEdited,
   libraryNotes,
+  liveShare,
   newId,
   pageText,
   pdfTitle,
   searchNotes,
+  shareDaysLeft,
   subjectsInUse,
   trashDaysLeft,
   uniqueTitle,
@@ -121,6 +124,19 @@ test('deleted notes go after 30 days', () => {
   expect(expiredNotes([kept, gone, note('live')], 30 * DAY)).toEqual([gone]);
   expect(trashDaysLeft(0, 0)).toBe(30);
   expect(trashDaysLeft(0, 29.5 * DAY)).toBe(1);
+});
+
+test('a share code is six letters and digits that cannot be misread', () => {
+  expect(cleanShareCode(' k7q f2m ')).toBe('K7QF2M');
+  for (const code of ['K7QF2', 'K7QF2MM', 'O7QF2M', 'K1QF2M', '']) expect(cleanShareCode(code)).toBe('');
+});
+
+test('a note is shared until its code expires', () => {
+  const share = { id: 's', code: 'K7QF2M', expiresAt: 30 * DAY };
+  expect(liveShare(note('a', { share }), 0)).toBe(share);
+  expect(shareDaysLeft(share, 1)).toBe(30);
+  expect(liveShare(note('a', { share }), 30 * DAY)).toBeNull();
+  expect(liveShare(note('a'), 0)).toBeNull();
 });
 
 /** WCAG contrast between two #RRGGBB colours. */

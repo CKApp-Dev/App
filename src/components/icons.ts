@@ -100,6 +100,7 @@ export const icons = {
   notebook: Icon.select({ ios: 'pencil.and.scribble', android: import('@expo/material-symbols/stylus_note.xml') }),
   newNote: Icon.select({ ios: 'square.and.pencil', android: import('@expo/material-symbols/note_add.xml') }),
   pdf: Icon.select({ ios: 'doc.badge.plus', android: import('@expo/material-symbols/picture_as_pdf.xml') }),
+  exportPdf: Icon.select({ ios: 'doc.richtext', android: import('@expo/material-symbols/picture_as_pdf.xml') }),
   undo: Icon.select({ ios: 'arrow.uturn.backward', android: import('@expo/material-symbols/undo.xml') }),
   redo: Icon.select({ ios: 'arrow.uturn.forward', android: import('@expo/material-symbols/redo.xml') }),
   copy: Icon.select({ ios: 'plus.square.on.square', android: import('@expo/material-symbols/content_copy.xml') }),

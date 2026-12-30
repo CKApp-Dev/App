@@ -12,7 +12,7 @@ import { useNotesStore } from '@/store/notes';
 import { usePalette } from '@/theme/palette';
 
 import type { FromImporter, ToImporter } from './engine/protocol';
-import { deleteNoteFiles, savePdfPage } from './files';
+import { deleteNoteFiles, saveJpeg } from './files';
 import { importRequest } from './import-request';
 import { libraryNotes, newId, PAGE_WIDTH, pdfTitle, uniqueTitle, type NotePage } from './model';
 import { WebPage, type WebPageHandle } from './web-page';
@@ -90,7 +90,7 @@ export default function ImportScreen() {
         break;
       case 'page':
         try {
-          const background = savePdfPage(noteId, message.data);
+          const background = saveJpeg(noteId, message.data);
           pages.current.push({ id: newId(), paper: 'blank', w: PAGE_WIDTH, h: Math.round(PAGE_WIDTH / message.ratio), background });
           setProgress((current) => current && { ...current, done: message.index + 1 });
           web.current?.send({ type: 'next' });

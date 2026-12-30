@@ -43,7 +43,7 @@ export function activeTool(toolbox: Toolbox): ActiveTool {
 
 const START: EngineState = { canUndo: false, canRedo: false, page: '', selection: null, hasTape: false };
 
-export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefObject<WebPageHandle<ToEngine> | null>) {
+export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefObject<WebPageHandle<ToEngine> | null>, exportOnOpen: boolean) {
   const { id } = note;
   const toolbox = useNotesStore((state) => state.toolbox);
   const setToolbox = useNotesStore((state) => state.setToolbox);
@@ -53,6 +53,8 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
   /** The page to scroll to once the canvas knows of it. */
   const show = useRef<string | undefined>(undefined);
   const pdf = useRef<File | null>(null);
+  /** Opened by 匯出 PDF in the library: exports once, when the canvas is up. */
+  const exportNext = useRef(exportOnOpen);
   const flushes = useRef(new Map<number, () => void>());
   const [session] = useState(() => {
     let told = false;
@@ -144,6 +146,10 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
         setState(START);
         setReady(true);
         send({ type: 'init', pages: note.pages, tone: note.tone, theme, tool, stylusOnly, page: state.page || undefined });
+        if (exportNext.current) {
+          exportNext.current = false;
+          sendExport();
+        }
         break;
       case 'needPage':
         send({ type: 'page', id: message.id, items: session.items(message.id) });
@@ -287,9 +293,18 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
   }
 
   function startExport() {
-    if (!ready || exporting) return;
+    if (ready && !exporting) sendExport();
+  }
+
+  function sendExport() {
     setExporting({ done: 0, total: note.pages.length });
     send({ type: 'export', title: note.title });
+  }
+
+  /** The code shares what is saved, so what is being written is saved first. */
+  async function shareByCode() {
+    await flush();
+    router.push({ pathname: '/note-share', params: { id } });
   }
 
   async function receivePdf(chunk: Extract<FromEngine, { type: 'exportChunk' }>) {
@@ -329,5 +344,6 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
     setPaper,
     choosePhoto,
     startExport,
+    shareByCode,
   };
 }

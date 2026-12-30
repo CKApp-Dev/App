@@ -26,7 +26,7 @@ const EDITOR_PAGE = require('@/assets/notes/editor.html') as number;
 const TABLET_WIDTH = 700;
 
 export default function NoteScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, export: exports } = useLocalSearchParams<{ id: string; export?: string }>();
   const note = useNotesStore((state) => state.notes.find((item) => item.id === id));
   if (!note) {
     return (
@@ -40,15 +40,15 @@ export default function NoteScreen() {
       </>
     );
   }
-  return <NoteEditor key={note.id} note={note} />;
+  return <NoteEditor key={note.id} note={note} exportOnOpen={exports === '1'} />;
 }
 
-function NoteEditor({ note }: { note: Note }) {
+function NoteEditor({ note, exportOnOpen }: { note: Note; exportOnOpen: boolean }) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const canvas = useRef<WebPageHandle<ToEngine>>(null);
-  const editor = useNoteEditor(note, palette.scheme, canvas);
+  const editor = useNoteEditor(note, palette.scheme, canvas, exportOnOpen);
   const [failed, setFailed] = useState(false);
   const { state, page, pageIndex, toolbox, exporting } = editor;
   const busy = !editor.ready || exporting !== null;
@@ -95,7 +95,6 @@ function NoteEditor({ note }: { note: Note }) {
       selected: !toolbox.stylusOnly,
       onPress: () => editor.setToolbox({ stylusOnly: !toolbox.stylusOnly }),
     },
-    { key: 'export', label: '匯出 PDF', icon: icons.share, onPress: editor.startExport },
     {
       key: 'details',
       label: '名稱與科目',
@@ -125,6 +124,17 @@ function NoteEditor({ note }: { note: Note }) {
         right={[
           { kind: 'icon', key: 'undo', label: '復原', icon: icons.undo, disabled: busy || !state.canUndo, onPress: editor.undo },
           { kind: 'icon', key: 'redo', label: '重做', icon: icons.redo, disabled: busy || !state.canRedo, onPress: editor.redo },
+          {
+            kind: 'menu',
+            key: 'share',
+            label: '分享',
+            icon: icons.share,
+            disabled: busy,
+            actions: [
+              { key: 'pdf', label: '匯出 PDF', icon: icons.exportPdf, onPress: editor.startExport },
+              { key: 'code', label: '用代碼分享', icon: icons.hashtag, onPress: () => void editor.shareByCode() },
+            ],
+          },
           { kind: 'menu', key: 'more', label: '更多', icon: icons.more, disabled: busy, actions: menu },
         ]}
       />

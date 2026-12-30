@@ -119,6 +119,14 @@ export interface Note {
   deletedAt: number | null;
   /** Typed text by page id, for search. */
   text: Record<string, string>;
+  /** The code it was last shared with. */
+  share?: NoteShare;
+}
+
+export interface NoteShare {
+  id: string;
+  code: string;
+  expiresAt: number;
 }
 
 /** The change one edit makes to a page: `add` holds each item's final index. */
@@ -245,4 +253,24 @@ export function pdfTitle(fileName: string): string {
 export function exportFileName(title: string): string {
   const name = title.replace(/[\\/:*?"<>|%#\u0000-\u001f]+/g, '-').replace(/^[.\s-]+|[.\s-]+$/g, '').slice(0, 60);
   return `${name || '筆記'}.pdf`;
+}
+
+/** The note's share code while it works. */
+export function liveShare(note: Note, now: number): NoteShare | null {
+  return note.share && note.share.expiresAt > now ? note.share : null;
+}
+
+export function shareDaysLeft(share: NoteShare, now: number): number {
+  return Math.max(0, Math.ceil((share.expiresAt - now) / DAY_MS));
+}
+
+/** A typed share code in its stored form, or '' while it is not one. No 0/O or 1/I/L, as the server makes them. */
+export function cleanShareCode(value: string): string {
+  const code = value.replace(/\s+/g, '').toUpperCase();
+  return /^[A-HJ-KM-NP-Z2-9]{6}$/.test(code) ? code : '';
+}
+
+/** The message that sends a code to a classmate. */
+export function shareText(title: string, code: string): string {
+  return `我用 CK APP 分享了筆記「${title}」。\n代碼：${code}\n打開 CK APP → 校園 → 筆記 → ＋ → 輸入分享代碼（限建中學生）。`;
 }

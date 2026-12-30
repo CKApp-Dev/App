@@ -36,7 +36,9 @@ Campus → 工具 → 筆記: handwritten class notes, with a stylus or a finger
 - Import a teacher's PDF handout and write on it; export a note as a PDF to share.
 - Filed by the timetable's subjects, with one tap to start a note for the current lesson; pins, search over titles and typed text, and 30 days to restore a deleted note.
 
-Notes are stored only on the phone; there is no cloud sync.
+- Share a note with a 6-character code; the classmate gets their own copy. A code works for 30 days, and only students verified by their school email (the account 建中卷王 and 約開會 use) can share or open one.
+
+Notes are stored on the phone; there is no cloud sync, and a copy is uploaded only when a note is shared by code. Sharing needs the `firebase/students` functions and Firestore rules in CK-App-Admin to be deployed first.
 
 ## Architecture and data
 
