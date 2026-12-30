@@ -1,6 +1,6 @@
 // 校園: everything that is not a daily tab. The newest 校網 announcements
 // (unread first, then pinned), then 交通 with the followed stations' numbers,
-// 建北特約, 校慶紀念品, 選擇障礙小幫手, 建中卷王 and 學分保衛計算機, each pushed
+// 建北特約, 校慶紀念品, 選擇障礙小幫手, 筆記, 建中卷王 and 學分保衛計算機, each pushed
 // in this tab's stack.
 // Layout per docs/design/native-ui.md, "校園 (Campus)".
 import { router } from "expo-router";
@@ -12,6 +12,7 @@ import { openNews } from "@/features/news/news-actions";
 import { groupNews, newsSubtitle, newsTags } from "@/features/news/news-view";
 import { useSchoolNews } from "@/features/news/use-school-news";
 import { useNewsStore } from "@/store/news";
+import { useNotesStore } from "@/store/notes";
 import { useStudyStore } from "@/store/study";
 import { useTransportStore } from "@/store/transport";
 import { usePalette } from "@/theme/palette";
@@ -35,6 +36,12 @@ export default function CampusScreen() {
   const studySubtitle = studySubject
     ? `計時中：${studySubject}`
     : "讀書計時、群組與排行（限建中學生）";
+  const noteCount = useNotesStore(
+    (state) => state.notes.filter((note) => note.deletedAt === null).length,
+  );
+  const notesSubtitle = noteCount
+    ? `${noteCount} 本筆記`
+    : "手寫、畫重點，在 PDF 講義上寫字";
   const youbikeCount = useTransportStore((state) => state.youbike.length);
   const metroCount = useTransportStore((state) => state.metro.length);
   // The followed stations' numbers, fetched once (not polled) while 校園 is open.
@@ -172,6 +179,13 @@ export default function CampusScreen() {
         </Section>
 
         <Section title="工具" prominent>
+          <Row
+            title="筆記"
+            subtitle={notesSubtitle}
+            icon={icons.notebook}
+            accessory="chevron"
+            onPress={() => router.push("/(tabs)/campus/notes")}
+          />
           <Row
             title="建中卷王"
             subtitle={studySubtitle}

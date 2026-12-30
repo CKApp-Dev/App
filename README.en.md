@@ -18,13 +18,27 @@ There are five fixed tabs:
 | Timetable (課表)  | One table for the whole week (a cell per period, every subject in its own color, the current period and days off marked); custom subjects, odd/even-week rotation, notes, colors, and re-import                                                |
 | Calendar (行事曆) | Month grid (days-off and exam marks, grade filter), the day's events and tasks, what comes next, and the full task list with categories                                                                                                        |
 | Food (美食)       | Cafeteria (熱食部): the day's dishes and prices (rice dishes first) with a dated week strip and days off, and the original menu image. Nearby (附近): map, open-now / favorites filters, nicknames and distances, favorites, and a random pick |
-| Campus (校園)     | School news (unread, tags, pins, search), transport (YouBike and Metro), partner shops, souvenirs, and the decision helper                                                                                                                     |
+| Campus (校園)     | School news (unread, tags, pins, search), transport (YouBike and Metro), partner shops, souvenirs, the decision helper, and handwritten notes (below)                                                                                                                     |
 
 | Other        | Behavior                                                                                                                                           |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | First launch | 你是哪一班？ ("Which class are you in?"): pick a class by grade, or look around first                                                              |
 | Settings     | Class, what Today shows, the calendar's grade filter, local data reset, and About                                                                  |
 | Widget (iOS) | The 現在 widget: small and medium Home Screen sizes (bell rail, countdown, the rest of the day) and the Lock Screen; included in iOS builds |
+
+### Notes (筆記)
+
+Campus → 工具 → 筆記: handwritten class notes, with a stylus or a finger.
+
+- Fountain pen (pressure), ballpoint, highlighter, erasers, lasso, typed text, and photos; hold still at the end of a stroke to straighten a line, circle, or polygon.
+- Study tape: cover an answer, tap to reveal it.
+- Lined, grid, dotted, blank, Cornell, mistake-log, vocabulary, and Chinese composition paper, in white, cream, or dark.
+- Import a teacher's PDF handout and write on it; export a note as a PDF to share.
+- Filed by the timetable's subjects, with one tap to start a note for the current lesson; pins, search over titles and typed text, and 30 days to restore a deleted note.
+
+- Share a note with a 6-character code; the classmate gets their own copy. A code works for 30 days, and only students verified by their school email (the account 建中卷王 and 約開會 use) can share or open one.
+
+Notes are stored on the phone; there is no cloud sync, and a copy is uploaded only when a note is shared by code. Sharing needs the `firebase/students` functions and Firestore rules in CK-App-Admin to be deployed first.
 
 ## Architecture and data
 
@@ -166,6 +180,8 @@ yarn lint
 ```
 
 Jest covers pure date, timetable, 現在 card state, calendar, restaurant-hours, RSS, transport, and widget-timeline behavior. Also verify input, tab navigation, sheets, maps, offline caching, light and dark mode, and persistence after restarting on both platforms. Check interface changes once on the iOS simulator and once on the Android emulator; every kit component needs both a SwiftUI and a Compose implementation (see the [design spec](docs/design/native-ui.md)).
+
+The notes canvas lives in `src/features/notes/engine/` and is bundled into two HTML files in `assets/notes/` that a WebView loads. After changing the canvas or a file it uses, run `yarn build:notes` and commit the result; a test fails if you forget.
 
 ## Releases and signing
 

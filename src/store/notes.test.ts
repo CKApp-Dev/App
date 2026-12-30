@@ -1,0 +1,77 @@
+import { beforeEach, expect, jest, test } from '@jest/globals';
+
+import { ERASER_SIZES, HIGHLIGHTER_COLORS, HIGHLIGHTER_WIDTHS, INK_COLORS, PEN_WIDTHS, TAPE_COLORS, TAPE_WIDTHS, TEXT_SIZES } from '@/features/notes/palette';
+
+const mockMemory = new Map<string, string>();
+
+jest.mock('@/lib/storage', () => {
+  const { createJSONStorage } = jest.requireActual<typeof import('zustand/middleware')>('zustand/middleware');
+  return {
+    persistStorage: createJSONStorage(() => ({
+      getItem: (key: string) => mockMemory.get(key) ?? null,
+      setItem: (key: string, value: string) => { mockMemory.set(key, value); },
+      removeItem: (key: string) => { mockMemory.delete(key); },
+    })),
+  };
+});
+
+/** The store of a fresh JS runtime over the same storage, as on an app launch. */
+function launch() {
+  jest.resetModules();
+  return jest.requireActual<typeof import('./notes')>('./notes').useNotesStore;
+}
+
+const details = { title: ' 數學 ', subject: '數學', paper: 'grid', tone: 'cream' } as const;
+
+beforeEach(() => {
+  mockMemory.clear();
+});
+
+test('a new note has a page of its paper, and the next one starts the same way', () => {
+  const store = launch();
+  const id = store.getState().addNote(details);
+  expect(store.getState().notes).toMatchObject([{ id, title: '數學', pages: [{ paper: 'grid' }], deletedAt: null }]);
+  expect(store.getState().lastPaper).toEqual({ paper: 'grid', tone: 'cream' });
+  expect(launch().getState().notes).toEqual(store.getState().notes);
+});
+
+test('a page that is deleted is no longer found by its text', () => {
+  const store = launch();
+  const id = store.getState().addNote(details);
+  const [page] = store.getState().notes[0].pages;
+  store.getState().pageSaved(id, page.id, '牛頓');
+  expect(store.getState().notes[0].text).toEqual({ [page.id]: '牛頓' });
+  store.getState().setPages(id, [{ ...page, id: 'other' }]);
+  expect(store.getState().notes[0].text).toEqual({});
+});
+
+test('deleting can be taken back until the note is forgotten', () => {
+  const store = launch();
+  const id = store.getState().addNote(details);
+  store.getState().setDeleted(id, 5);
+  store.getState().setDeleted(id, null);
+  expect(store.getState().notes[0].deletedAt).toBeNull();
+  store.getState().forget([id]);
+  expect(store.getState().notes).toEqual([]);
+});
+
+test('a tool setting added later starts at its default', () => {
+  mockMemory.set('ck.notes', JSON.stringify({ state: { notes: [], toolbox: { tool: 'tape' } }, version: 1 }));
+  const { toolbox } = launch().getState();
+  expect(toolbox.tool).toBe('tape');
+  expect(toolbox.pen.pen).toBe('fountain');
+});
+
+test('every default is one of the choices in the toolbar', () => {
+  const { pen, highlighter, eraser, text, tape } = launch().getState().toolbox;
+  const has = (choices: readonly { value: unknown }[], value: unknown) => expect(choices.map((choice) => choice.value)).toContain(value);
+  has(PEN_WIDTHS, pen.width);
+  has(INK_COLORS, pen.color);
+  has(HIGHLIGHTER_WIDTHS, highlighter.width);
+  has(HIGHLIGHTER_COLORS, highlighter.color);
+  has(ERASER_SIZES, eraser.radius);
+  has(TEXT_SIZES, text.size);
+  has(INK_COLORS, text.color);
+  has(TAPE_WIDTHS, tape.width);
+  has(TAPE_COLORS, tape.color);
+});

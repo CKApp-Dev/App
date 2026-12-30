@@ -96,6 +96,18 @@ export const icons = {
   // 約開會.
   meeting: Icon.select({ ios: 'calendar.badge.clock', android: import('@expo/material-symbols/calendar_clock.xml') }),
   editCalendar: Icon.select({ ios: 'calendar.badge.checkmark', android: import('@expo/material-symbols/edit_calendar.xml') }),
+  // 筆記.
+  notebook: Icon.select({ ios: 'pencil.and.scribble', android: import('@expo/material-symbols/stylus_note.xml') }),
+  newNote: Icon.select({ ios: 'square.and.pencil', android: import('@expo/material-symbols/note_add.xml') }),
+  pdf: Icon.select({ ios: 'doc.badge.plus', android: import('@expo/material-symbols/picture_as_pdf.xml') }),
+  exportPdf: Icon.select({ ios: 'doc.richtext', android: import('@expo/material-symbols/picture_as_pdf.xml') }),
+  undo: Icon.select({ ios: 'arrow.uturn.backward', android: import('@expo/material-symbols/undo.xml') }),
+  redo: Icon.select({ ios: 'arrow.uturn.forward', android: import('@expo/material-symbols/redo.xml') }),
+  copy: Icon.select({ ios: 'plus.square.on.square', android: import('@expo/material-symbols/content_copy.xml') }),
+  paper: Icon.select({ ios: 'doc.plaintext', android: import('@expo/material-symbols/notes.xml') }),
+  reveal: Icon.select({ ios: 'eye', android: import('@expo/material-symbols/visibility.xml') }),
+  cover: Icon.select({ ios: 'eye.slash', android: import('@expo/material-symbols/visibility_off.xml') }),
+  finger: Icon.select({ ios: 'hand.draw', android: import('@expo/material-symbols/touch_app.xml') }),
   // The onboarding's tour of the tabs (src/features/welcome), as the tab bar
   // draws them (TABS in src/features/registry.ts); 行事曆 and 美食 reuse
   // calendar and forkKnife above.

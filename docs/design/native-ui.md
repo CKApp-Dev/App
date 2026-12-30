@@ -94,7 +94,7 @@ unit-tested). Platform kit files must not contain feature logic.
   `src/features/registry.ts`; SF Symbols sun.max, tablecells, calendar,
   fork.knife, building.columns; Material Symbols light_mode, table_chart,
   calendar_month, restaurant, account_balance). 熱食部 lives in 美食; 校網,
-  交通, 建北特約, 校慶紀念品, 選擇障礙小幫手 and 學分保衛計算機 are pushed in 校園's stack. Nothing
+  交通, 建北特約, 校慶紀念品, 選擇障礙小幫手, 學分保衛計算機 and 筆記 are pushed in 校園's stack. Nothing
   is user-configurable, so no section moves or disappears, and no More tab.
 - 設定 is a modal route with its own stack (`src/app/settings/`), opened from
   今天's class button (`201`) in the header; 關於 pushes inside it.
@@ -134,7 +134,8 @@ unit-tested). Platform kit files must not contain feature logic.
   in-content text field; with a large title it sits under the title.
 - Editors (`/todo-editor`, `/event-editor`, `/schedule-editor`, new
   `/categories`, `/youbike-picker`, `/metro-picker`, `/youbike-rename`,
-  `/restaurant`, `/meet-editor`) are modal routes: iOS page sheet with 取消 (left) and a
+  `/restaurant`, `/meet-editor`, `/note-editor`, `/note-import`, `/note-share`,
+  `/note-receive`, `/verify-student`) are modal routes: iOS page sheet with 取消 (left) and a
   prominent 儲存 (right) in the navigation bar, or the tinted ✓ (完成) where
   nothing is saved; Android full-screen modal with a close icon (left) and a
   儲存 text button (right). Destructive actions are a `ButtonRow
@@ -463,8 +464,61 @@ remote data.
 - Section "交通": `Row` YouBike 與捷運 with the first followed stations'
   numbers (`建中東側門 借 7 · 還 41`; counts until loaded) → 交通.
 - Section "學生福利": `Row`s 建北特約 (合作店家優惠), 校慶紀念品. Section "工具":
-  建中卷王, 學分保衛計算機 (`plus.forwardslash.minus` / `calculate`), 約開會,
+  筆記 (`N 本筆記`), 建中卷王, 學分保衛計算機 (`plus.forwardslash.minus` / `calculate`), 約開會,
   選擇障礙小幫手. All prominent headers.
+
+### 筆記 (Notes)
+Handwritten class notes. Everything round the page is native; the page itself
+is a canvas in a WebView (`src/features/notes/engine/`, bundled by
+`yarn build:notes` into `assets/notes/`), because ink needs its own drawing
+surface. React Native keeps the notes and their files; the canvas only asks for
+pages and reports edits.
+
+- Library (`/campus/notes`): header search and a 新增 menu (新筆記 /
+  匯入 PDF 講義 / 輸入分享代碼); Android FAB 新筆記. During a lesson, Section "現在這節課" starts
+  a note in that subject. `FilterChips` filter by the subjects in use, in
+  timetable order. Rows: name, `數學 · 3 頁 · 今天 10:15`, the subject's
+  mark, a pin toggle; actions 名稱與科目 / 匯出 PDF / 用代碼分享 / 刪除;
+  `分享中` while a code works. Pinned first, then last
+  edited. Search covers names, subjects and typed text, not handwriting.
+- 最近刪除 (pushed, only while it holds something): 復原 / 永久刪除; a note is
+  removed for good after 30 days.
+- 名稱與科目 (`/note-editor`, modal): name, subject, paper (橫線, 方格, 點格, 空白,
+  康乃爾, 錯題本, 單字表, 作文稿紙) and its colour (white, cream, dark). A paper
+  chosen here is for new pages; one page's is changed in the note's menu.
+- A note (`/note`, full screen, no swipe to dismiss as it would fight the pen):
+  header 關閉, 復原, 重做, a 分享 menu (匯出 PDF, 用代碼分享) and a 更多 menu
+  (加一頁, this page's actions and paper, tapes, 用手指寫字, 名稱與科目). Pages scroll vertically with a page
+  counter; 加一頁 is also a + button under the last page.
+- Tools (`toolbar.tsx`): 筆, 螢光筆, 橡皮擦, 選取, 打字, 遮字膠帶, 加入照片, with a
+  second row for the settings of the tool in hand or the actions on a selection.
+  At the bottom on phones; under the header from 700 pt wide. The row
+  scrolls sideways when it does not fit; the pen's sizes and colours come before
+  its kind, so they are on screen on a small phone. Everything in the
+  bar is an icon, a dot or a colour, never a word; the words are the
+  accessibility labels. The actions on a selection are greyed until there is
+  one. Every target is at least 40 × 44 pt.
+- A stylus always writes. The first time one is used, fingers scroll instead of
+  drawing (用手指寫字 turns that back on). Two fingers always scroll and zoom.
+- Holding still at the end of a stroke straightens a line, ellipse or polygon,
+  with a light haptic. Tape covers an answer; a tap lifts it, and lifting is not
+  an edit.
+- Every ink colour is at least 3:1 on all three papers (tested). Black ink turns
+  white on dark paper; a dark note is exported on white paper.
+- 用代碼分享 (`/note-share`, modal): 產生分享代碼 uploads a copy and shows its
+  6-character code, with 傳給同學 (the system share sheet), 複製, 用最新內容重新分享
+  (a new code) and 停止分享. A code works for 30 days, up to 10 notes at a time;
+  deleting the note stops it. 輸入分享代碼 (`/note-receive`, modal) adds the copy
+  to the classmate's own notes and opens it; later edits are not passed on.
+- Both need a verified 建中 student (`student-gate.tsx`): the same account as
+  建中卷王 and 約開會, verified over the sheet at `/verify-student`. The server
+  checks it (CK-App-Admin `firebase/students` and `firestore.rules`). Writing and
+  匯出 PDF need no account.
+- A shared note holds about 14 MB of pictures at most; a larger one is refused
+  with a pointer to 匯出 PDF. What arrives is checked field by field
+  (`share-bundle.ts`).
+- PDF import takes the first 100 pages of a file up to 60 MB and keeps each as
+  an image. Exported PDFs are images too, so their text cannot be selected.
 
 ### 學分保衛計算機 (Credit)
 - Section "目前成績": `TextFieldRow`s 第一次定期考, 第二次定期考, 平時成績

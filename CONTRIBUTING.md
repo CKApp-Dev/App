@@ -69,6 +69,8 @@ yarn test --runInBand
 yarn lint
 ```
 
+改了 `src/features/notes/engine/` 或它用到的檔案時，先執行 `yarn build:notes`，並提交更新後的 `assets/notes/`。
+
 與日期、資料解析或狀態規則有關的變更，應以有意義的回歸測試覆蓋。純邏輯測試放在對應功能附近的 `*.test.ts`；使用 `@jest/globals`，目前 Jest 不需要啟動原生 UI。
 
 在 Android 與 iOS 驗證受影響流程，特別是原生輸入、sheet／dialog、工具列、地圖、離線與重啟後持久資料。改介面時在 iOS 模擬器與 Android 模擬器各看一次，並檢查深色模式與較大的文字大小；版面改變時一併更新設計規格。PR 描述請寫清楚問題、結果、驗證方式及尚未測試的限制，介面改動附上兩個平台的截圖。

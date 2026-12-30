@@ -1,0 +1,156 @@
+import { describe, expect, test } from '@jest/globals';
+
+import {
+  applyPatch,
+  cleanShareCode,
+  defaultTitle,
+  diffItems,
+  expiredNotes,
+  exportFileName,
+  formatEdited,
+  libraryNotes,
+  liveShare,
+  newId,
+  pageText,
+  pdfTitle,
+  searchNotes,
+  shareDaysLeft,
+  subjectsInUse,
+  trashDaysLeft,
+  uniqueTitle,
+  type Note,
+  type NoteItem,
+} from './model';
+import { INK_COLORS } from './palette';
+import { TONE_COLORS } from './engine/paper';
+
+const DAY = 86_400_000;
+
+function text(id: string, value = id): NoteItem {
+  return { id, type: 'text', text: value, color: 'ink', size: 26, x: 0, y: 0, w: 100, h: 36 };
+}
+
+function note(id: string, changes: Partial<Note> = {}): Note {
+  return {
+    id, title: id, subject: '', paper: 'lined', tone: 'white', pages: [], createdAt: 0, updatedAt: 0, pinned: false, deletedAt: null, text: {}, ...changes,
+  };
+}
+
+describe('patches', () => {
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((id) => text(id));
+
+  test.each([
+    ['adding', [a, b], [a, b, c]],
+    ['removing', [a, b, c], [a, c]],
+    ['changing in place', [a, b, c], [a, text('b', 'new'), c]],
+    ['splitting one into two', [a, b, c], [a, text('b1'), text('b2'), c]],
+    ['bringing to the front', [a, b, c], [b, c, { ...a }]],
+    ['everything at once', [a, b, c], [d, { ...c }, { ...a }]],
+    ['nothing', [a, b], [a, b]],
+  ])('%s goes there and back', (_name, before, after) => {
+    expect(applyPatch(before, diffItems(before, after))).toEqual(after);
+    expect(applyPatch(after, diffItems(after, before))).toEqual(before);
+  });
+
+  test('only what changed is sent', () => {
+    expect(diffItems([a, b, c], [a, b, c, d])).toEqual({ remove: [], add: [{ index: 3, item: d }] });
+  });
+});
+
+test('ids made in the same millisecond differ', () => {
+  expect(new Set(Array.from({ length: 2000 }, () => newId(1))).size).toBe(2000);
+});
+
+describe('titles', () => {
+  test('a new note is named after its subject and the day', () => {
+    expect(defaultTitle('數學', new Date(2026, 11, 30))).toBe('數學 12/30');
+    expect(defaultTitle('', new Date(2026, 0, 5))).toBe('筆記 1/5');
+  });
+
+  test('a taken name gets a number', () => {
+    expect(uniqueTitle('數學', [note('1', { title: '國文' })])).toBe('數學');
+    expect(uniqueTitle('數學', [note('1', { title: '數學' }), note('2', { title: '數學 (2)' })])).toBe('數學 (3)');
+  });
+
+  test.each([
+    ['講義一.pdf', '講義一'],
+    ['%E8%AC%9B%E7%BE%A9.PDF', '講義'],
+    ['primary%3ADownload%2Fch3.pdf', 'ch3'],
+    ['100%.pdf', '100%'],
+    ['msf%3A1000', 'PDF 講義'],
+    ['', 'PDF 講義'],
+  ])('a PDF called %s', (name, title) => expect(pdfTitle(name)).toBe(title));
+
+  test('an exported file has a name every system takes', () => {
+    expect(exportFileName('數學 12/30')).toBe('數學 12-30.pdf');
+    expect(exportFileName('../a:b')).toBe('a-b.pdf');
+    expect(exportFileName('///')).toBe('筆記.pdf');
+  });
+});
+
+test('when a note was edited', () => {
+  const now = new Date(2026, 0, 1, 9, 0);
+  expect(formatEdited(new Date(2026, 0, 1, 8, 5).getTime(), now)).toBe('今天 08:05');
+  expect(formatEdited(new Date(2025, 11, 31, 23, 0).getTime(), now)).toBe('昨天 23:00');
+  expect(formatEdited(new Date(2025, 11, 3).getTime(), now)).toBe('2025年12月3日');
+});
+
+describe('the library', () => {
+  test('pinned first, then the latest edited, without deleted ones', () => {
+    const notes = [note('old', { updatedAt: 1 }), note('new', { updatedAt: 3 }), note('pin', { updatedAt: 0, pinned: true }), note('gone', { deletedAt: 5 })];
+    expect(libraryNotes(notes).map(({ id }) => id)).toEqual(['pin', 'new', 'old']);
+  });
+
+  test('search needs every word, in the title, subject or typed text', () => {
+    const notes = [note('a', { title: '第三章', subject: '物理', text: { p: '牛頓 F=ma' } }), note('b', { title: '第三章', subject: '化學' })];
+    expect(searchNotes(notes, ' 第三章 f=MA ').map(({ id }) => id)).toEqual(['a']);
+    expect(searchNotes(notes, '第三章')).toHaveLength(2);
+    expect(searchNotes(notes, '  ')).toHaveLength(2);
+  });
+
+  test('subjects follow the timetable, then others, then none', () => {
+    const notes = ['', '社團', '物理', '國文'].map((subject, i) => note(String(i), { subject }));
+    expect(subjectsInUse(notes, ['國文', '數學', '物理'])).toEqual(['國文', '物理', '社團', '']);
+  });
+
+  test('typed text is what a page can be searched by', () => {
+    expect(pageText([text('a', '一'), { id: 'i', type: 'image', asset: 'x', x: 0, y: 0, w: 1, h: 1 }, text('b', '二')])).toBe('一\n二');
+  });
+});
+
+test('deleted notes go after 30 days', () => {
+  const kept = note('kept', { deletedAt: DAY });
+  const gone = note('gone', { deletedAt: 0 });
+  expect(expiredNotes([kept, gone, note('live')], 30 * DAY)).toEqual([gone]);
+  expect(trashDaysLeft(0, 0)).toBe(30);
+  expect(trashDaysLeft(0, 29.5 * DAY)).toBe(1);
+});
+
+test('a share code is six letters and digits that cannot be misread', () => {
+  expect(cleanShareCode(' k7q f2m ')).toBe('K7QF2M');
+  for (const code of ['K7QF2', 'K7QF2MM', 'O7QF2M', 'K1QF2M', '']) expect(cleanShareCode(code)).toBe('');
+});
+
+test('a note is shared until its code expires', () => {
+  const share = { id: 's', code: 'K7QF2M', expiresAt: 30 * DAY };
+  expect(liveShare(note('a', { share }), 0)).toBe(share);
+  expect(shareDaysLeft(share, 1)).toBe(30);
+  expect(liveShare(note('a', { share }), 30 * DAY)).toBeNull();
+  expect(liveShare(note('a'), 0)).toBeNull();
+});
+
+/** WCAG contrast between two #RRGGBB colours. */
+function contrast(a: string, b: string): number {
+  const [x, y] = [a, b].map((color) => {
+    const [r, g, blue] = [1, 3, 5].map((i) => {
+      const v = parseInt(color.slice(i, i + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * blue;
+  });
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+test.each(Object.entries(TONE_COLORS))('every ink is readable on %s paper', (_tone, colors) => {
+  for (const { value } of INK_COLORS) expect(contrast(value === 'ink' ? colors.ink : value, colors.paper)).toBeGreaterThanOrEqual(3);
+});

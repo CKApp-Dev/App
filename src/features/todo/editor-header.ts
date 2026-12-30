@@ -7,15 +7,15 @@ import { icons } from '@/components/icons';
 
 const ANDROID = process.env.EXPO_OS === 'android';
 
-/** A form: 取消 (discard) and 儲存, which stays disabled until the form is valid. */
-export function formHeader(onCancel: () => void, onSave: () => void, canSave: boolean): HeaderActionsProps {
+/** A form: 取消 (discard) and 儲存 (or `saveLabel`), which stays disabled until the form is valid. */
+export function formHeader(onCancel: () => void, onSave: () => void, canSave: boolean, saveLabel = '儲存'): HeaderActionsProps {
   return {
     left: [
       ANDROID
         ? { kind: 'icon', key: 'cancel', label: '取消', icon: icons.close, onPress: onCancel }
         : { kind: 'text', key: 'cancel', label: '取消', onPress: onCancel },
     ],
-    right: [{ kind: 'text', key: 'save', label: '儲存', prominent: true, disabled: !canSave, onPress: onSave }],
+    right: [{ kind: 'text', key: 'save', label: saveLabel, prominent: true, disabled: !canSave, onPress: onSave }],
   };
 }
 

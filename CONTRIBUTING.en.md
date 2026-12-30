@@ -69,6 +69,8 @@ yarn test --runInBand
 yarn lint
 ```
 
+After changing `src/features/notes/engine/` or a file it uses, run `yarn build:notes` and commit the updated `assets/notes/`.
+
 Cover changes to dates, parsing, or state rules with meaningful regression tests. Place pure tests near their feature as `*.test.ts` and import `@jest/globals`. The current Jest suite does not require native UI startup.
 
 Verify affected flows on Android and iOS, including native inputs, sheets/dialogs, toolbar navigation, maps, offline behavior, and persistence after restart. For interface changes, look once on the iOS simulator and once on the Android emulator, in dark mode and at a larger text size, and update the design spec when a layout changes. Describe the problem, resulting behavior, validation, and untested limitations in the PR, with screenshots from both platforms for interface changes.
