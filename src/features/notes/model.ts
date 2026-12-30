@@ -1,0 +1,248 @@
+// 筆記's data: what a note, a page and the things drawn on it are, and the
+// pure rules about them. Shared by the app's screens and by the canvas engine
+// (src/features/notes/engine), which runs inside a WebView, so nothing here
+// may import React Native.
+import { formatMonthDayZh, isSameDay, pad2, addDays } from '@/lib/dates';
+
+/** Every page is this wide in page units; its height follows its shape. */
+export const PAGE_WIDTH = 800;
+/** A4 at PAGE_WIDTH. */
+export const PAGE_HEIGHT = 1131;
+
+/** The paper printed on a page (drawn by engine/paper.ts). */
+export const PAPERS = [
+  { id: 'lined', label: '橫線' },
+  { id: 'grid', label: '方格' },
+  { id: 'dots', label: '點陣' },
+  { id: 'blank', label: '空白' },
+  { id: 'cornell', label: '康乃爾筆記' },
+  { id: 'mistakes', label: '錯題本' },
+  { id: 'vocab', label: '單字表' },
+  { id: 'essay', label: '作文稿紙' },
+] as const;
+export type PaperId = (typeof PAPERS)[number]['id'];
+
+export const TONES = [
+  { id: 'white', label: '白色' },
+  { id: 'cream', label: '米黃' },
+  { id: 'dark', label: '深色' },
+] as const;
+export type Tone = (typeof TONES)[number]['id'];
+
+/** '#RRGGBB', or 'ink': black on light paper and near-white on dark paper. */
+export type InkColor = string;
+
+export type StrokeTool = 'fountain' | 'ball' | 'highlighter';
+
+interface ItemBase {
+  id: string;
+}
+
+/** A line drawn by hand. */
+export interface StrokeItem extends ItemBase {
+  type: 'stroke';
+  tool: StrokeTool;
+  color: InkColor;
+  width: number;
+  /** x, y pairs in page units. */
+  pts: number[];
+  /** One 0–1 pressure per point; only from a stylus that reports it. */
+  pressures?: number[];
+}
+
+/** A shape straightened by holding the pen still at the end of a stroke. */
+export interface ShapeItem extends ItemBase {
+  type: 'shape';
+  tool: StrokeTool;
+  color: InkColor;
+  width: number;
+  pts: number[];
+  closed: boolean;
+  /** Drawn as a curve through the points (ellipses) instead of with corners. */
+  smooth: boolean;
+}
+
+/** 遮字膠帶: a strip over an answer; tapping it shows what is under it. */
+export interface TapeItem extends ItemBase {
+  type: 'tape';
+  color: InkColor;
+  width: number;
+  /** x0, y0, x1, y1. */
+  pts: number[];
+}
+
+export interface TextItem extends ItemBase {
+  type: 'text';
+  color: InkColor;
+  text: string;
+  size: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface ImageItem extends ItemBase {
+  type: 'image';
+  /** File name in the note's folder. */
+  asset: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export type NoteItem = StrokeItem | ShapeItem | TapeItem | TextItem | ImageItem;
+
+export interface NotePage {
+  id: string;
+  paper: PaperId;
+  w: number;
+  h: number;
+  /** An imported PDF page: an image in the note's folder, drawn over the paper. */
+  background?: string;
+}
+
+export interface Note {
+  id: string;
+  title: string;
+  /** A 課表 subject, or '' for none. */
+  subject: string;
+  /** What 加一頁 adds. */
+  paper: PaperId;
+  tone: Tone;
+  pages: NotePage[];
+  createdAt: number;
+  updatedAt: number;
+  pinned: boolean;
+  /** When it was moved to 最近刪除, or null. */
+  deletedAt: number | null;
+  /** Typed text by page id, for search. */
+  text: Record<string, string>;
+}
+
+/** The change one edit makes to a page: `add` holds each item's final index. */
+export interface ItemPatch {
+  remove: string[];
+  add: { index: number; item: NoteItem }[];
+}
+
+/** The page after `patch`. */
+export function applyPatch(items: readonly NoteItem[], patch: ItemPatch): NoteItem[] {
+  const removed = new Set(patch.remove);
+  const next = items.filter((item) => !removed.has(item.id));
+  for (const { index, item } of [...patch.add].sort((a, b) => a.index - b.index)) next.splice(index, 0, item);
+  return next;
+}
+
+/**
+ * The patch that turns `before` into `after`. Items are immutable, so an item
+ * that is not the same object has changed. Items kept must keep their order;
+ * one brought to the front is a new object.
+ */
+export function diffItems(before: readonly NoteItem[], after: readonly NoteItem[]): ItemPatch {
+  const kept = new Set<NoteItem>(after);
+  const had = new Set<NoteItem>(before);
+  return {
+    remove: before.filter((item) => !kept.has(item)).map((item) => item.id),
+    add: after.flatMap((item, index) => (had.has(item) ? [] : [{ index, item }])),
+  };
+}
+
+let lastId = 0;
+/** Unique on this phone: the time, a counter and some chance. */
+export function newId(now = Date.now()): string {
+  lastId = (lastId + 1) % 46656;
+  return `${now.toString(36)}${lastId.toString(36).padStart(3, '0')}${Math.floor(Math.random() * 46656).toString(36).padStart(3, '0')}`;
+}
+
+export function newPage(paper: PaperId): NotePage {
+  return { id: newId(), paper, w: PAGE_WIDTH, h: PAGE_HEIGHT };
+}
+
+export const MAX_TITLE = 60;
+export const NO_SUBJECT_LABEL = '其他';
+
+/** e.g. 數學 12/30, or 筆記 12/30 without a subject. */
+export function defaultTitle(subject: string, now: Date): string {
+  return `${subject || '筆記'} ${now.getMonth() + 1}/${now.getDate()}`;
+}
+
+/** `title`, or `title 2`, `title 3` … when a note already has it. */
+export function uniqueTitle(title: string, notes: readonly Pick<Note, 'title'>[]): string {
+  const taken = new Set(notes.map((note) => note.title));
+  if (!taken.has(title)) return title;
+  for (let n = 2; ; n += 1) if (!taken.has(`${title} (${n})`)) return `${title} (${n})`;
+}
+
+/** 今天 14:20, 昨天 14:20, 12月3日, or 2025年12月3日. */
+export function formatEdited(time: number, now: Date): string {
+  const date = new Date(time);
+  const at = `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  if (isSameDay(date, now)) return `今天 ${at}`;
+  if (isSameDay(date, addDays(now, -1))) return `昨天 ${at}`;
+  return date.getFullYear() === now.getFullYear() ? formatMonthDayZh(date) : `${date.getFullYear()}年${formatMonthDayZh(date)}`;
+}
+
+/** Notes in the library (not deleted), pinned ones first, then the latest edited. */
+export function libraryNotes(notes: readonly Note[]): Note[] {
+  return notes
+    .filter((note) => note.deletedAt === null)
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+}
+
+/** Every word of `query` is in the title, the subject or the typed text. */
+export function searchNotes(notes: readonly Note[], query: string): Note[] {
+  const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [...notes];
+  return notes.filter((note) => {
+    const text = [note.title, note.subject, ...Object.values(note.text)].join('\n').toLocaleLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}
+
+/** The subjects that have notes, in the timetable's order, then any others; '' (其他) last. */
+export function subjectsInUse(notes: readonly Note[], timetable: readonly string[]): string[] {
+  const used = new Set(notes.map((note) => note.subject));
+  const known = timetable.filter((subject) => used.has(subject));
+  const others = [...used].filter((subject) => subject !== '' && !timetable.includes(subject)).sort();
+  return [...known, ...others, ...(used.has('') ? [''] : [])];
+}
+
+/** Days a note stays in 最近刪除. */
+export const TRASH_DAYS = 30;
+const DAY_MS = 86_400_000;
+
+export function trashDaysLeft(deletedAt: number, now: number): number {
+  return Math.max(0, Math.ceil((deletedAt + TRASH_DAYS * DAY_MS - now) / DAY_MS));
+}
+
+export function expiredNotes(notes: readonly Note[], now: number): Note[] {
+  return notes.filter((note) => note.deletedAt !== null && note.deletedAt + TRASH_DAYS * DAY_MS <= now);
+}
+
+/** The typed text on a page, for search. */
+export function pageText(items: readonly NoteItem[]): string {
+  return items.flatMap((item) => (item.type === 'text' ? [item.text] : [])).join('\n');
+}
+
+/**
+ * A note's title from a picked PDF's file name. Android may give the end of a
+ * content: URI instead, e.g. primary%3ADownload%2Fhandout.pdf or msf%3A1000.
+ */
+export function pdfTitle(fileName: string): string {
+  let name = fileName;
+  try {
+    name = decodeURIComponent(fileName);
+  } catch {
+    // A name with a bare % in it.
+  }
+  const match = /([^/:]+)\.pdf$/i.exec(name);
+  return match?.[1].trim().slice(0, MAX_TITLE - 5) || 'PDF 講義';
+}
+
+/** A file name for `title` that every system accepts. */
+export function exportFileName(title: string): string {
+  const name = title.replace(/[\\/:*?"<>|%#\u0000-\u001f]+/g, '-').replace(/^[.\s-]+|[.\s-]+$/g, '').slice(0, 60);
+  return `${name || '筆記'}.pdf`;
+}

@@ -123,7 +123,7 @@ export default function SettingsScreen() {
 
         <NotificationSettings />
 
-        <Section title="資料" footer="會清除課表修改、待辦、最愛與常用站點，無法復原。下載的校務資料與網站登入會保留。">
+        <Section title="資料" footer="會清除課表修改、待辦、最愛與常用站點，無法復原。筆記、下載的校務資料與網站登入會保留。">
           <ButtonRow label="重設個人資料與設定" role="destructive" onPress={confirmReset} />
         </Section>
 
