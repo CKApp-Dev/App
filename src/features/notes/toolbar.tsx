@@ -2,7 +2,7 @@
 // of a tablet) the settings of the one in hand, or what can be done with the
 // selection. React Native views, as the page under them is.
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 
 import { Symbol } from '@/components/symbol';
@@ -108,8 +108,8 @@ function ToolSettings({ toolbox, ink, onChange, palette }: {
           <Divider palette={palette} />
           <Colors colors={INK_COLORS} value={pen.color} ink={ink} palette={palette} onPick={(color) => set({ color })} />
           <Divider palette={palette} />
-          <Choice label="鋼筆" selected={pen.pen === 'fountain'} palette={palette} onPress={() => set({ pen: 'fountain' })} />
-          <Choice label="原子筆" selected={pen.pen === 'ball'} palette={palette} onPress={() => set({ pen: 'ball' })} />
+          <Choice label="鋼筆" ios="scribble.variable" android="stylus_fountain_pen" selected={pen.pen === 'fountain'} palette={palette} onPress={() => set({ pen: 'fountain' })} />
+          <Choice label="原子筆" ios="scribble" android="stylus_pen" selected={pen.pen === 'ball'} palette={palette} onPress={() => set({ pen: 'ball' })} />
         </>
       );
     }
@@ -129,8 +129,8 @@ function ToolSettings({ toolbox, ink, onChange, palette }: {
       const set = (changes: Partial<Toolbox['eraser']>) => onChange({ eraser: { ...eraser, ...changes } });
       return (
         <>
-          <Choice label="整筆擦掉" selected={eraser.whole} palette={palette} onPress={() => set({ whole: true })} />
-          <Choice label="只擦碰到的" selected={!eraser.whole} palette={palette} onPress={() => set({ whole: false })} />
+          <Choice label="整筆擦掉" ios="eraser" android="ink_eraser" selected={eraser.whole} palette={palette} onPress={() => set({ whole: true })} />
+          <Choice label="只擦碰到的" ios="eraser.line.dashed" android="line_style" selected={!eraser.whole} palette={palette} onPress={() => set({ whole: false })} />
           <Divider palette={palette} />
           <Sizes sizes={ERASER_SIZES} value={eraser.radius} scale={0.9} palette={palette} onPick={(radius) => set({ radius })} />
         </>
@@ -141,11 +141,13 @@ function ToolSettings({ toolbox, ink, onChange, palette }: {
       const set = (changes: Partial<Toolbox['text']>) => onChange({ text: { ...text, ...changes } });
       return (
         <>
-          {TEXT_SIZES.map((size) => (
+          {TEXT_SIZES.map((size, i) => (
             <Choice
               key={size.value}
-              label={size.label}
-              accessibilityLabel={`文字大小 ${size.label}`}
+              label={`文字大小 ${size.label}`}
+              ios="textformat"
+              android="match_case"
+              size={15 + 5 * i}
               selected={text.size === size.value}
               palette={palette}
               onPress={() => set({ size: size.value })}
@@ -164,32 +166,33 @@ function ToolSettings({ toolbox, ink, onChange, palette }: {
           <Sizes sizes={TAPE_WIDTHS} value={tape.width} scale={0.5} palette={palette} onPick={(width) => set({ width })} />
           <Divider palette={palette} />
           <Colors colors={TAPE_COLORS} value={tape.color} ink={ink} palette={palette} onPick={(color) => set({ color })} />
-          <Hint text="遮住答案，點膠帶看答案" palette={palette} />
         </>
       );
     }
     case 'select':
-      return <Hint text="圈起來，或點一下要選的內容" palette={palette} />;
+      // Greyed until something is selected, so the row does not jump.
+      return <SelectionActions selection={null} ink={ink} palette={palette} />;
   }
 }
 
 function SelectionActions({ selection, ink, onSelection, palette }: {
-  selection: NonNullable<EngineState['selection']>;
+  selection: EngineState['selection'];
   ink: string;
-  onSelection: (action: SelectionAction) => void;
+  onSelection?: (action: SelectionAction) => void;
   palette: Palette;
 }) {
+  const action = (name: Extract<SelectionAction, string>) => ({ palette, disabled: !selection, onPress: () => onSelection?.(name) });
   return (
     <>
-      {selection.text ? <Choice label="編輯" palette={palette} onPress={() => onSelection('edit')} /> : null}
-      <Choice label="複製" palette={palette} onPress={() => onSelection('duplicate')} />
-      <Choice label="刪除" danger palette={palette} onPress={() => onSelection('delete')} />
-      <Choice label="移到最上層" palette={palette} onPress={() => onSelection('front')} />
-      <Choice label="移到最下層" palette={palette} onPress={() => onSelection('back')} />
-      {selection.colorable ? (
+      <Choice label="複製" ios="plus.square.on.square" android="content_copy" {...action('duplicate')} />
+      <Choice label="刪除" ios="trash" android="delete" danger {...action('delete')} />
+      <Choice label="移到最上層" ios="square.3.layers.3d.top.filled" android="flip_to_front" {...action('front')} />
+      <Choice label="移到最下層" ios="square.3.layers.3d.bottom.filled" android="flip_to_back" {...action('back')} />
+      {selection?.text ? <Choice label="編輯文字" ios="pencil" android="edit" {...action('edit')} /> : null}
+      {selection?.colorable ? (
         <>
           <Divider palette={palette} />
-          <Colors colors={INK_COLORS} value={null} ink={ink} palette={palette} onPick={(color) => onSelection({ color })} />
+          <Colors colors={INK_COLORS} value={null} ink={ink} palette={palette} onPick={(color) => onSelection?.({ color })} />
         </>
       ) : null}
     </>
@@ -220,32 +223,36 @@ function IconButton({ label, ios, android, selected, palette, onPress }: {
   );
 }
 
-function Choice({ label, accessibilityLabel, selected, danger, palette, onPress }: {
+/** A setting of the tool in hand, or an action on the selection. */
+function Choice({ label, ios, android, size = 24, selected, danger, disabled, palette, onPress }: {
+  /** Not shown; read out by VoiceOver and TalkBack. */
   label: string;
-  accessibilityLabel?: string;
+  ios: SFSymbol;
+  android: AndroidSymbol;
+  size?: number;
   /** Left out for an action rather than a setting. */
   selected?: boolean;
   danger?: boolean;
+  disabled?: boolean;
   palette: Palette;
   onPress: () => void;
 }) {
+  const color = disabled ? palette.textSecondary : danger ? palette.danger : selected ? palette.onTintContainer : palette.text;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={selected === undefined ? undefined : { selected }}
+      accessibilityLabel={label}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.choice,
-        { borderColor: selected ? palette.tint : palette.separator },
+        { borderColor: selected ? palette.tint : 'transparent' },
         selected ? { backgroundColor: palette.tintContainer } : null,
+        disabled ? styles.disabled : null,
         pressed ? styles.pressed : null,
       ]}>
-      <Text
-        maxFontSizeMultiplier={1.4}
-        style={[styles.choiceText, { color: danger ? palette.danger : selected ? palette.onTintContainer : palette.text }]}>
-        {label}
-      </Text>
+      <Symbol ios={ios} android={android} size={size} color={color} />
     </Pressable>
   );
 }
@@ -304,14 +311,6 @@ function Divider({ palette }: { palette: Palette }): ReactNode {
   return <View style={[styles.divider, { backgroundColor: palette.separator }]} />;
 }
 
-function Hint({ text, palette }: { text: string; palette: Palette }): ReactNode {
-  return (
-    <Text maxFontSizeMultiplier={1.4} style={[styles.hint, { color: palette.textSecondary }]}>
-      {text}
-    </Text>
-  );
-}
-
 const styles = StyleSheet.create({
   bar: { alignItems: 'center' },
   top: { borderBottomWidth: StyleSheet.hairlineWidth },
@@ -323,9 +322,8 @@ const styles = StyleSheet.create({
   settingsContent: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: 4, minHeight: 52, paddingHorizontal: 12, paddingVertical: 4 },
   swatch: { width: 40, height: 44, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   color: { width: 26, height: 26, borderRadius: 13, borderWidth: StyleSheet.hairlineWidth },
-  choice: { minHeight: 36, marginVertical: 4, marginHorizontal: 2, borderRadius: 18, borderWidth: 1, paddingHorizontal: 14, justifyContent: 'center' },
-  choiceText: { fontSize: 15 },
+  choice: { width: 44, height: 44, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   divider: { width: 1, height: 24, marginHorizontal: 6 },
-  hint: { fontSize: 15, marginHorizontal: 8 },
+  disabled: { opacity: 0.4 },
   pressed: { opacity: 0.6 },
 });

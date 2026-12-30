@@ -487,13 +487,15 @@ pages and reports edits.
 - A note (`/note`, full screen, no swipe to dismiss as it would fight the pen):
   header 關閉, 復原, 重做 and a 更多 menu (加一頁, this page's actions and paper,
   tapes, 用手指寫字, 匯出 PDF, 名稱與科目). Pages scroll vertically with a page
-  counter; 加一頁 is also a button under the last page.
+  counter; 加一頁 is also a + button under the last page.
 - Tools (`toolbar.tsx`): 筆, 螢光筆, 橡皮擦, 選取, 打字, 遮字膠帶, 加入照片, with a
   second row for the settings of the tool in hand or the actions on a selection.
   At the bottom on phones; under the header from 700 pt wide. The row
   scrolls sideways when it does not fit; the pen's sizes and colours come before
-  its kind, so they are on screen on a small phone. Every
-  target is at least 40 × 44 pt, chips 36 pt high.
+  its kind, so they are on screen on a small phone. Everything in the
+  bar is an icon, a dot or a colour, never a word; the words are the
+  accessibility labels. The actions on a selection are greyed until there is
+  one. Every target is at least 40 × 44 pt.
 - A stylus always writes. The first time one is used, fingers scroll instead of
   drawing (用手指寫字 turns that back on). Two fingers always scroll and zoom.
 - Holding still at the end of a stroke straightens a line, ellipse or polygon,

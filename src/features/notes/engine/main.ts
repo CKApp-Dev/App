@@ -3,7 +3,7 @@
 // app only through ./protocol. `yarn build:notes` bundles it into
 // assets/notes/editor.html; run that after changing anything it imports.
 import { diffItems, newId, type ImageItem, type NoteItem, type NotePage, type ShapeItem, type StrokeItem, type TapeItem, type TextItem, type Tone } from '../model';
-import { drawItem, drawTape, LINE_HEIGHT, multiplies, resolveColor, TEXT_FONT, textHeight } from './draw';
+import { drawItem, drawTape, LINE_HEIGHT, multiplies, resolveColor, textHeight } from './draw';
 import {
   contains,
   eraseLine,
@@ -337,16 +337,23 @@ function paint() {
     ctx.translate(view.x, view.y);
     ctx.scale(view.scale, view.scale);
     ctx.strokeStyle = theme.tint;
-    ctx.fillStyle = theme.tint;
     ctx.lineWidth = 2;
     ctx.setLineDash([9, 7]);
     ctx.beginPath();
     ctx.roundRect(addButton.x, addButton.y, addButton.w, addButton.h, 16);
     ctx.stroke();
-    ctx.font = `600 26px ${TEXT_FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('＋ 加一頁', addButton.x + addButton.w / 2, addButton.y + addButton.h / 2 + 1);
+    // A plus.
+    const x = addButton.x + addButton.w / 2;
+    const y = addButton.y + addButton.h / 2;
+    ctx.setLineDash([]);
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - 13, y);
+    ctx.lineTo(x + 13, y);
+    ctx.moveTo(x, y - 13);
+    ctx.lineTo(x, y + 13);
+    ctx.stroke();
     ctx.restore();
   }
 }
