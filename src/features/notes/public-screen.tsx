@@ -8,22 +8,26 @@ import { icons } from '@/components/icons';
 import { useNow } from '@/features/home/use-now';
 import { GRADE_NAMES } from '@/features/study/model';
 import { usePalette } from '@/theme/palette';
-import { ButtonRow, EmptyState, FilterChips, ListScreen, Loading, Notice, Row, Section } from '@/ui';
+import { ButtonRow, EmptyState, ListScreen, Loading, Notice, PickerRow, Row, Section, TextFieldRow } from '@/ui';
 
-import { formatEdited, NOTE_LICENSE } from './model';
+import { cleanSubject, formatEdited, MAX_FOLDER, NOTE_LICENSE } from './model';
 import { openLicense, publicActions } from './public-actions';
 import { refreshPublicNotes, showEveryone, usePublicNotes, type PublicFilter, type PublicNote } from './public-notes';
 import { shareProblem } from './share';
 import { StudentGate } from './student-gate';
-import { useSubjects } from './use-subjects';
+import { TYPED, useSubjectOptions, useSubjects } from './use-subjects';
 
-const ALL = 'all';
-const MINE = 'mine';
-const SUBJECT = 'subject:';
+/** Not '', which is 其他. */
+const EVERY_SUBJECT = 'every:';
 
-function filterOf(key: string): PublicFilter {
-  if (key === MINE) return { kind: 'mine' };
-  return key.startsWith(SUBJECT) ? { kind: 'subject', subject: key.slice(SUBJECT.length) } : { kind: 'all' };
+const WHOSE = [
+  { value: 'everyone', label: '大家的' },
+  { value: 'mine', label: '我公開的' },
+] as const;
+
+function filterOf(whose: (typeof WHOSE)[number]['value'], subject: string): PublicFilter {
+  if (whose === 'mine') return { kind: 'mine' };
+  return subject === EVERY_SUBJECT ? { kind: 'all' } : { kind: 'subject', subject };
 }
 
 export default function PublicNotesScreen() {
@@ -38,17 +42,28 @@ function PublicNotes() {
   const { scheme } = usePalette();
   const subjects = useSubjects(scheme);
   const now = useNow(60_000);
-  const [chosen, setChosen] = useState(ALL);
-  const list = usePublicNotes(filterOf(chosen));
+  const [whose, setWhose] = useState<(typeof WHOSE)[number]['value']>('everyone');
+  const [subject, setSubject] = useState(EVERY_SUBJECT);
+  /** What is typed for a subject that is not in the menu, or null while choosing from it. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const list = usePublicNotes(filterOf(whose, subject));
   const pages = list.data?.pages ?? [];
   const notes = pages.flatMap((page) => page.notes);
   const muted = pages[0]?.muted ?? 0;
 
-  const chips = [
-    { key: ALL, label: '全部' },
-    { key: MINE, label: '我公開的' },
-    ...subjects.names.map((name) => ({ key: SUBJECT + name, label: name })),
-  ].map((chip) => ({ ...chip, selected: chip.key === chosen }));
+  // Those of the notes listed too, which classmates may have named themselves.
+  const options = useSubjectOptions(subjects.names, ...notes.map((note) => note.subject), subject === EVERY_SUBJECT ? '' : subject);
+
+  function chooseSubject(value: string) {
+    setTyped(value === TYPED ? '' : null);
+    if (value !== TYPED) setSubject(value);
+  }
+
+  function findTyped() {
+    if (!typed?.trim()) return;
+    setSubject(cleanSubject(typed));
+    setTyped(null);
+  }
 
   function unmute() {
     showEveryone().then(refreshPublicNotes, (error: unknown) => Alert.alert('無法重新顯示', shareProblem(error)));
@@ -57,8 +72,22 @@ function PublicNotes() {
   return (
     <ListScreen onRefresh={() => list.refetch()}>
       <Section plain>
-        <FilterChips options={chips} onToggle={(key) => setChosen(key === chosen ? ALL : key)} />
+        <PickerRow label="看誰的筆記" variant="segmented" value={whose} options={WHOSE} onChange={setWhose} />
       </Section>
+      {whose === 'everyone' ? (
+        <Section tight>
+          <PickerRow
+            label="科目"
+            value={typed === null ? subject : TYPED}
+            options={[{ label: '全部科目', value: EVERY_SUBJECT }, ...options]}
+            onChange={chooseSubject}
+          />
+          {typed === null ? null : (
+            <TextFieldRow label="科目名稱" value={typed} onChangeText={setTyped} placeholder="例如 多元選修" maxLength={MAX_FOLDER} autoFocus />
+          )}
+          {typed === null ? null : <ButtonRow label="找這個科目" icon={icons.search} disabled={!typed.trim()} onPress={findTyped} />}
+        </Section>
+      ) : null}
       {list.isPending ? (
         <Section plain><Loading label="正在載入筆記…" /></Section>
       ) : list.isError && notes.length === 0 ? (
@@ -69,7 +98,7 @@ function PublicNotes() {
         <Section plain>
           <EmptyState
             icon={icons.group}
-            title={chosen === MINE ? '你還沒有公開筆記' : '還沒有人公開筆記'}
+            title={whose === 'mine' ? '你還沒有公開筆記' : subject === EVERY_SUBJECT ? '還沒有人公開筆記' : `還沒有人公開${subject || '其他'}筆記`}
             description="在自己的筆記選「分享給同學」，打開「公開給所有建中學生」。"
           />
         </Section>

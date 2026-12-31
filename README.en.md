@@ -36,7 +36,8 @@ Campus → 工具 → 筆記: handwritten class notes, with a stylus or a finger
 - Import a teacher's PDF handout and write on it; export a note as a PDF to share.
 - Filed by the timetable's subjects, with one tap to start a note for the current lesson; pins, search over titles and typed text, and 30 days to restore a deleted note.
 
-- Notes are kept in folders: one per timetable subject, plus any the student makes. Lists show each note's cover: its first page, a design with its name, or a photo. Papers are chosen from previews.
+- Each note is filed under a subject: one of the timetable's, or any name the student types. Lists show each note's cover: its first page, a design with its name, or a photo. Papers are chosen from previews.
+- Tools have captions and explain themselves on first use, and 使用教學 lists every function and where it is.
 - A switch in the toolbar sets whether a finger writes or only scrolls.
 - Share a note with a 6-character code; the classmate gets their own copy. A code works for 30 days, and only students verified by their school email (the account 建中卷王 and 約開會 use) can share or open one.
 - A student can make a note public to every verified student under CC BY-NC-ND 4.0. 同學的公開筆記 lists public notes to read, save a copy of, or report.

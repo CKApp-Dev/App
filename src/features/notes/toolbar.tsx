@@ -2,14 +2,14 @@
 // of a tablet) the settings of the one in hand, or what can be done with the
 // selection. React Native views, as the page under them is.
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 
 import { Symbol } from '@/components/symbol';
 import type { Toolbox } from '@/store/notes';
 import { usePalette, type Palette } from '@/theme/palette';
 
-import type { EngineState, SelectionAction, ToolId } from './engine/protocol';
+import type { EngineState, SelectionAction } from './engine/protocol';
 import { TONE_COLORS } from './engine/paper';
 import {
   ERASER_SIZES,
@@ -23,15 +23,7 @@ import {
   type NamedColor,
   type NamedSize,
 } from './palette';
-
-const TOOLS: readonly { id: ToolId; label: string; ios: SFSymbol; android: AndroidSymbol }[] = [
-  { id: 'pen', label: '筆', ios: 'pencil.tip', android: 'ink_pen' },
-  { id: 'highlighter', label: '螢光筆', ios: 'highlighter', android: 'ink_highlighter' },
-  { id: 'eraser', label: '橡皮擦', ios: 'eraser', android: 'ink_eraser' },
-  { id: 'select', label: '選取', ios: 'lasso', android: 'lasso_select' },
-  { id: 'text', label: '打字', ios: 'textformat', android: 'text_fields' },
-  { id: 'tape', label: '遮字膠帶', ios: 'bandage', android: 'healing' },
-];
+import { TOOLS } from './tools';
 
 interface ToolbarProps {
   toolbox: Toolbox;
@@ -70,6 +62,7 @@ export function NoteToolbar({ toolbox, selection, ink, top, bottomInset, onChang
         <IconButton
           key={tool.id}
           label={tool.label}
+          caption={tool.caption}
           ios={tool.ios}
           android={tool.android}
           selected={toolbox.tool === tool.id}
@@ -77,7 +70,7 @@ export function NoteToolbar({ toolbox, selection, ink, top, bottomInset, onChang
           onPress={() => onChange({ tool: tool.id })}
         />
       ))}
-      <IconButton label="加入照片" ios="photo.badge.plus" android="add_photo_alternate" palette={palette} onPress={onPhoto} />
+      <IconButton label="加入照片" caption="照片" ios="photo.badge.plus" android="add_photo_alternate" palette={palette} onPress={onPhoto} />
       <Divider palette={palette} />
       <FingerSwitch on={finger} palette={palette} onPress={() => onFinger(!finger)} />
     </View>
@@ -203,14 +196,16 @@ function SelectionActions({ selection, ink, onSelection, palette }: {
   );
 }
 
-function IconButton({ label, ios, android, selected, palette, onPress }: {
+function IconButton({ label, caption, ios, android, selected, palette, onPress }: {
   label: string;
+  caption: string;
   ios: SFSymbol;
   android: AndroidSymbol;
   selected?: boolean;
   palette: Palette;
   onPress: () => void;
 }) {
+  const color = selected ? palette.onTintContainer : palette.textSecondary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -222,9 +217,15 @@ function IconButton({ label, ios, android, selected, palette, onPress }: {
         selected ? { backgroundColor: palette.tintContainer } : null,
         pressed ? styles.pressed : null,
       ]}>
-      <Symbol ios={ios} android={android} size={24} color={selected ? palette.onTintContainer : palette.textSecondary} />
+      <Symbol ios={ios} android={android} size={24} color={color} />
+      <Caption text={caption} color={color} />
     </Pressable>
   );
+}
+
+/** A tool's name in short. The button is read out by its full label. */
+function Caption({ text, color }: { text: string; color: Palette['text'] }) {
+  return <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.caption, { color }]}>{text}</Text>;
 }
 
 /** Whether a finger writes. Told from the tool in hand by its own sign for off and by having no fill. */
@@ -237,6 +238,7 @@ function FingerSwitch({ on, palette, onPress }: { on: boolean; palette: Palette;
       onPress={onPress}
       style={({ pressed }) => [styles.icon, pressed ? styles.pressed : null]}>
       <Symbol ios={on ? 'hand.draw.fill' : 'hand.raised.slash'} android={on ? 'touch_app' : 'do_not_touch'} size={24} color={on ? palette.tint : palette.textSecondary} />
+      <Caption text="手指" color={on ? palette.tint : palette.textSecondary} />
     </Pressable>
   );
 }
@@ -334,7 +336,8 @@ const styles = StyleSheet.create({
   top: { borderBottomWidth: StyleSheet.hairlineWidth },
   bottom: { borderTopWidth: StyleSheet.hairlineWidth },
   tools: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', maxWidth: 520, paddingHorizontal: 8, paddingVertical: 4 },
-  icon: { width: 46, height: 44, flexShrink: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 46, minHeight: 50, paddingVertical: 4, gap: 2, flexShrink: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  caption: { fontSize: 11, lineHeight: 14 },
   settings: { flexGrow: 0, width: '100%' },
   // Centred while it fits, scrolled once it does not.
   settingsContent: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: 4, minHeight: 52, paddingHorizontal: 12, paddingVertical: 4 },

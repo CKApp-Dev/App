@@ -89,11 +89,12 @@ function NoteEditor({ note, exportOnOpen }: { note: Note; exportOnOpen: boolean 
       : []),
     {
       key: 'details',
-      label: '名稱與資料夾',
+      label: '名稱與科目',
       icon: icons.edit,
       onPress: () => router.push({ pathname: '/note-editor', params: { id: note.id } }),
     },
-    { key: 'cover', label: '封面', icon: icons.photo, onPress: () => void editor.openCover() },
+    { key: 'front', label: '封面', icon: icons.photo, onPress: () => void editor.openCover() },
+    { key: 'guide', label: '使用教學', icon: icons.help, onPress: () => router.push('/note-guide') },
   ];
 
   const toolbar = (
@@ -103,7 +104,7 @@ function NoteEditor({ note, exportOnOpen }: { note: Note; exportOnOpen: boolean 
       ink={TONE_COLORS[note.tone].ink}
       top={top}
       bottomInset={top ? 0 : insets.bottom}
-      onChange={editor.setToolbox}
+      onChange={editor.changeTool}
       onSelection={editor.act}
       onPhoto={editor.choosePhoto}
       onFinger={editor.setFinger}

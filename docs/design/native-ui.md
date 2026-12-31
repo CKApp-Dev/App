@@ -135,7 +135,7 @@ unit-tested). Platform kit files must not contain feature logic.
 - Editors (`/todo-editor`, `/event-editor`, `/schedule-editor`, new
   `/categories`, `/youbike-picker`, `/metro-picker`, `/youbike-rename`,
   `/restaurant`, `/meet-editor`, `/note-editor`, `/note-paper`,
-  `/note-cover`, `/note-folder`, `/note-import`, `/note-share`,
+  `/note-cover`, `/note-folder`, `/note-guide`, `/note-import`, `/note-share`,
   `/note-receive`, `/note-report`, `/verify-student`) are modal routes: iOS page sheet with 取消 (left) and a
   prominent 儲存 (right) in the navigation bar, or the tinted ✓ (完成) where
   nothing is saved; Android full-screen modal with a close icon (left) and a
@@ -475,20 +475,27 @@ is a canvas in a WebView (`src/features/notes/engine/`, bundled by
 surface. React Native keeps the notes and their files; the canvas only asks for
 pages and reports edits.
 
-- Library (`/campus/notes`): header search and a 新增 menu (新筆記 /
-  匯入 PDF 講義 / 新資料夾 / 輸入分享代碼); Android FAB 新筆記. During a lesson,
-  Section "現在這節課" starts a note in that subject. Row 同學的公開筆記, then Section "資料夾" (hidden while
+- Library (`/campus/notes`): header search, 使用教學 and a 新增 menu (新筆記 /
+  匯入 PDF 講義 / 新增科目 / 輸入分享代碼); Android FAB 新筆記. During a lesson,
+  Section "現在這節課" starts a note in that subject. Row 同學的公開筆記, then Section "科目" (hidden while
   searching), then every note: its cover, name, `數學 · 3 頁 · 今天 10:15`, a pin
-  toggle; actions 名稱與資料夾 / 封面 / 匯出 PDF / 分享給同學 / 刪除; `公開中` while it is
+  toggle; actions 名稱與科目 / 封面 / 匯出 PDF / 分享給同學 / 刪除; `公開中` while it is
   public, `分享中` while a code works, and `小明 · CC BY-NC-ND 4.0` on a copy of
   someone's public note. Pinned first, then last edited. Search covers names, folders and
   typed text, not handwriting.
-- Folders: a note is in one. Each timetable subject with notes has one, in the
-  subject's colour and the timetable's order; then the student's own (新資料夾,
-  `/note-folder`, modal, up to 20 characters), and 其他 last. A row shows the
-  count and the covers of its two latest notes and opens the folder
-  (`/campus/notes/folder?name=`), where 新筆記 and 匯入 PDF start in it. The
-  student's own can be renamed and deleted; deleting one moves its notes to 其他.
+- 科目: a note is in one, any the student likes. The menu offers 自己輸入 (up to 20
+  characters), the timetable's subjects, the student's own, any in use, common
+  high school subjects, and 其他. The library lists the timetable's subjects with
+  notes, in the subject's colour and the timetable's order; then the student's
+  own (新增科目, `/note-folder`, modal), and 其他 last. A row shows the count and
+  the covers of its two latest notes and opens the subject
+  (`/campus/notes/folder?name=`), where 新筆記 and 匯入 PDF start in it. Any can be
+  renamed or deleted, which changes the notes and not 課表; deleting one moves its
+  notes to 其他. The interface never says 資料夾 (the code calls them folders).
+- 使用教學 (`/note-guide`, modal, in the library's header and a note's 更多 menu):
+  what each function does and where it is, by the icon it has. The library has a
+  row to it, 第一次用筆記？, until it has been opened. The list's footer says how
+  to reach a note's actions (long press on iOS, ⋮ on Android).
 - Previews: every list of notes (library, folder, 最近刪除, 分享給同學, 同學的公開筆記) shows the
   note's cover in Row's `image` (48 × 68 pt), or the subject's mark until it is
   drawn. `note-covers.tsx` draws covers with the editor's canvas, out of sight,
@@ -500,7 +507,7 @@ pages and reports edits.
   A public note is listed with it.
 - 最近刪除 (pushed, only while it holds something): 復原 / 永久刪除; a note is
   removed for good after 30 days.
-- 名稱與資料夾 (`/note-editor`, modal): name, folder, paper (橫線, 方格, 點陣, 空白,
+- 名稱與科目 (`/note-editor`, modal): name, subject, paper (橫線, 方格, 點陣, 空白,
   康乃爾筆記, 錯題本, 單字表, 作文稿紙) and its colour (white, cream, dark). Papers
   are chosen from pictures in the colour picked (`picture-grid.tsx`): four to a
   row, eight on a tablet, two at large text sizes. Lined, grid and dotted paper
@@ -509,16 +516,18 @@ pages and reports edits.
   (`/note-paper`, modal), where a tap applies it.
 - A note (`/note`, full screen, no swipe to dismiss as it would fight the pen):
   header 關閉, 復原, 重做, a 分享 menu (匯出 PDF, 分享給同學) and a 更多 menu
-  (加一頁, this page's actions and paper, tapes, 名稱與資料夾, 封面). Pages scroll vertically with a page
+  (加一頁, this page's actions and paper, tapes, 名稱與科目, 封面, 使用教學). Pages scroll vertically with a page
   counter; 加一頁 is also a + button under the last page.
 - Tools (`toolbar.tsx`): 筆, 螢光筆, 橡皮擦, 選取, 打字, 遮字膠帶, 加入照片 and, after a
   divider, the 用手指寫字 switch, with a
   second row for the settings of the tool in hand or the actions on a selection.
   At the bottom on phones; under the header from 700 pt wide. The row
   scrolls sideways when it does not fit; the pen's sizes and colours come before
-  its kind, so they are on screen on a small phone. Everything in the
-  bar is an icon, a dot or a colour, never a word; the words are the
-  accessibility labels. The actions on a selection are greyed until there is
+  its kind, so they are on screen on a small phone. The tools
+  are icons with a caption of one or two characters; their settings are icons,
+  dots and colours only, with the words as accessibility labels. The first time
+  a tool is in hand, a line over the page says what it is for (`tools.ts`), and
+  changing the kind of pen or eraser names it. The actions on a selection are greyed until there is
   one. Every target is at least 40 × 44 pt from 360 pt wide.
 - A stylus always writes. The first time one is used, fingers scroll instead of
   drawing (用手指寫字 turns that back on; its icon is tinted when on and crossed out when
@@ -534,8 +543,8 @@ pages and reports edits.
   when one was imported); it then uploads a copy. 用最新內容更新 replaces it, and
   turning the switch off deletes it. Up to 10 at a time, 180 days each. Deleting
   the note takes it down.
-- 同學的公開筆記 (`/campus/notes/public`): `FilterChips` 全部 / 我公開的 / the
-  timetable's subjects, then the notes, newest first, 20 at a time: cover, title,
+- 同學的公開筆記 (`/campus/notes/public`): a segmented 大家的 / 我公開的 and, for
+  大家的, the same 科目 menu (全部科目 first; a typed one is looked up with 找這個科目), then the notes, newest first, 20 at a time: cover, title,
   `小明 · CC BY-NC-ND 4.0`, `高二 · 數學 · 3 頁 · 今天 10:15`; actions 授權條款 /
   不看這位同學的筆記 / 檢舉, or 取消公開 on one's own.
 - A public note (`/note-public`, full screen) opens on the editor's canvas,

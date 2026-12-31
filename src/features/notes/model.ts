@@ -270,13 +270,30 @@ export function noteFolders(notes: readonly Note[], timetable: readonly string[]
   return names.map((name) => ({ name, notes: notes.filter((note) => note.subject === name) }));
 }
 
+/** What a high school note may be about, offered after the student's own subjects. */
+const COMMON_SUBJECTS = [
+  '國語文', '英語文', '數學', '物理', '化學', '生物', '地球科學', '歷史', '地理', '公民與社會',
+  '資訊科技', '生活科技', '音樂', '美術', '體育', '健康與護理',
+];
+
+/** Subjects to choose from, each once: `mine` first (the timetable's, the student's, others in use), then common ones. */
+export function subjectChoices(...mine: readonly (readonly string[])[]): string[] {
+  return [...new Set([...mine.flat(), ...COMMON_SUBJECTS])].filter(Boolean);
+}
+
+/** A typed subject as it is kept; typing 其他 is choosing it. */
+export function cleanSubject(value: string): string {
+  const name = value.replace(/\s+/g, ' ').trim().slice(0, MAX_FOLDER);
+  return name === NO_SUBJECT_LABEL ? '' : name;
+}
+
 /** As long as a shared note's folder may be (firebase/students). */
 export const MAX_FOLDER = 20;
 
 /** Why a folder cannot take `name` (already trimmed), or null. */
 export function folderProblem(name: string, folders: readonly Pick<NoteFolder, 'name'>[]): string | null {
-  if (!name) return '請輸入資料夾名稱。';
-  return name === NO_SUBJECT_LABEL || folders.some((folder) => folder.name === name) ? `已經有「${name}」這個資料夾。` : null;
+  if (!name) return '請輸入科目名稱。';
+  return name === NO_SUBJECT_LABEL || folders.some((folder) => folder.name === name) ? `已經有「${name}」。` : null;
 }
 
 /** Days a note stays in 最近刪除. */

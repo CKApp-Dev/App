@@ -93,7 +93,7 @@ function ShareForm({ note }: { note: Note }) {
   function confirmPublish() {
     const imported = note.pages.some((page) => page.background);
     Alert.alert('公開給所有建中學生？', [
-      '驗證過的建中學生都能看到這本筆記、資料夾名稱，以及你的暱稱和年級。',
+      '驗證過的建中學生都能看到這本筆記、科目，以及你的暱稱和年級。',
       `筆記會以 ${NOTE_LICENSE} 授權：別人可以分享，但要標示作者，不能用在商業用途，也不能分享改過的版本。取消公開後，已經存下的副本仍適用這個授權。`,
       `${imported ? '這本筆記有匯入的 PDF。' : ''}請只公開自己寫的內容；老師的講義、課本或參考書，要先得到作者同意。`,
     ].join('\n\n'), [

@@ -1,4 +1,4 @@
-// /note-editor (modal): a new note's name, folder and paper, or an existing
+// /note-editor (modal): a new note's name, subject and paper, or an existing
 // note's. Without `id` it makes the note and opens it.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -10,9 +10,9 @@ import { useNotesStore } from '@/store/notes';
 import { usePalette } from '@/theme/palette';
 import { EmptyState, ListScreen, PickerRow, Section, TextFieldRow } from '@/ui';
 
-import { defaultTitle, libraryNotes, MAX_TITLE, NO_SUBJECT_LABEL, noteFolders, TONES, uniqueTitle, type Note } from './model';
+import { cleanSubject, defaultTitle, libraryNotes, MAX_FOLDER, MAX_TITLE, TONES, uniqueTitle, type Note } from './model';
 import { PaperPicker, PaperPictures } from './paper-picker';
-import { useSubjects } from './use-subjects';
+import { TYPED, useSubjectOptions, useSubjects } from './use-subjects';
 
 const TONE_OPTIONS = TONES.map(({ id, label }) => ({ value: id, label }));
 
@@ -31,7 +31,7 @@ export default function NoteDetailsScreen() {
   if (params.id && !note) {
     return (
       <>
-        <Stack.Screen options={{ title: '名稱與資料夾' }} />
+        <Stack.Screen options={{ title: '名稱與科目' }} />
         <HeaderActions {...doneHeader(close)} />
         <ListScreen>
           <Section plain>
@@ -57,22 +57,25 @@ function DetailsForm({ note, subject: startSubject }: { note?: Note; subject: st
   const edit = (changes: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...changes }));
 
   // A new note left without a name takes the subject and the date.
-  const suggested = defaultTitle(draft.subject, openedAt);
+  const subject = cleanSubject(draft.subject);
+  const suggested = defaultTitle(subject, openedAt);
   const title = draft.title.trim() || (note ? '' : suggested);
-  const notes = useNotesStore((state) => state.notes);
-  const made = useNotesStore((state) => state.folders);
-  // Every subject, though its folder is only shown once it holds a note.
-  const folders = noteFolders(libraryNotes(notes), subjects.names, made).map((folder) => folder.name);
-  const names = [...new Set([...subjects.names, ...folders, draft.subject])].filter(Boolean);
+  const [typing, setTyping] = useState(false);
+  const options = useSubjectOptions(subjects.names, ...(typing ? [] : [draft.subject]));
+
+  function chooseSubject(value: string) {
+    setTyping(value === TYPED);
+    edit({ subject: value === TYPED ? '' : value });
+  }
 
   function save() {
     const { notes, addNote, updateDetails } = useNotesStore.getState();
     if (note) {
-      updateDetails(note.id, { ...draft, title });
+      updateDetails(note.id, { ...draft, subject, title });
       close();
       return;
     }
-    const id = addNote({ ...draft, title: draft.title.trim() ? title : uniqueTitle(suggested, libraryNotes(notes)) });
+    const id = addNote({ ...draft, subject, title: draft.title.trim() ? title : uniqueTitle(suggested, libraryNotes(notes)) });
     // Close the sheet, then show the note over the list.
     router.back();
     router.push({ pathname: '/note', params: { id } });
@@ -80,7 +83,7 @@ function DetailsForm({ note, subject: startSubject }: { note?: Note; subject: st
 
   return (
     <>
-      <Stack.Screen options={{ title: note ? '名稱與資料夾' : '新筆記' }} />
+      <Stack.Screen options={{ title: note ? '名稱與科目' : '新筆記' }} />
       <HeaderActions {...formHeader(close, save, title !== '', note ? '儲存' : '建立')} />
       <ListScreen>
         <Section>
@@ -92,11 +95,21 @@ function DetailsForm({ note, subject: startSubject }: { note?: Note; subject: st
             maxLength={MAX_TITLE}
           />
           <PickerRow
-            label="資料夾"
-            value={draft.subject}
-            options={[...names.map((name) => ({ label: name, value: name })), { label: NO_SUBJECT_LABEL, value: '' }]}
-            onChange={(subject) => edit({ subject })}
+            label="科目"
+            value={typing ? TYPED : draft.subject}
+            options={options}
+            onChange={chooseSubject}
           />
+          {typing ? (
+            <TextFieldRow
+              label="科目名稱"
+              value={draft.subject}
+              onChangeText={(value) => edit({ subject: value })}
+              placeholder="例如 多元選修"
+              maxLength={MAX_FOLDER}
+              autoFocus
+            />
+          ) : null}
         </Section>
         <Section title="紙張" footer={PAPER_HINTS[draft.paper] ?? (note ? '只影響之後新增的頁面。' : '之後可以每一頁換不同的紙張。')}>
           <PaperPicker value={draft.paper} tone={draft.tone} onChange={(paper) => edit({ paper })} />
