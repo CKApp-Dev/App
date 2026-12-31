@@ -10,17 +10,19 @@ import { AccessibilityInfo, Alert, AppState, BackHandler } from 'react-native';
 
 import { useNotesStore, type Toolbox } from '@/store/notes';
 
-import type { ActiveTool, EngineState, FromEngine, SelectionAction, ToEngine } from './engine/protocol';
+import type { ActiveTool, EngineState, FromEngine, SelectionAction, ToEngine, ToolId } from './engine/protocol';
 import { deletePageFile, exportFile, pageStorage, readImage, savePhoto } from './files';
 import { exportFileName, exportTitle, newId, newPage, type Note, type NotePage } from './model';
 import { ENGINE_THEMES } from './palette';
 import { NoteSession } from './session';
+import { TOOLS } from './tools';
 import type { WebPageHandle } from './web-page';
 
 /** How long closing waits for typed text to be handed over. */
 const FLUSH_TIMEOUT_MS = 500;
-/** How long a change to what a finger does is explained. */
-const HINT_MS = 2500;
+/** How long a hint stays: a short one, plus the time to read each character. */
+const HINT_MS = 1500;
+const HINT_CHARACTER_MS = 90;
 
 export function activeTool(toolbox: Toolbox): ActiveTool {
   switch (toolbox.tool) {
@@ -91,16 +93,36 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
   const [hint, setHint] = useState<string | null>(null);
   useEffect(() => {
     if (!hint) return;
-    const timer = setTimeout(() => setHint(null), HINT_MS);
+    const timer = setTimeout(() => setHint(null), HINT_MS + hint.length * HINT_CHARACTER_MS);
     return () => clearTimeout(timer);
   }, [hint]);
-  /** Whether a finger writes, or scrolls and leaves writing to a stylus. */
-  function setFinger(writes: boolean) {
-    setToolbox({ stylusOnly: !writes });
-    const text = writes ? '手指可以寫字，用兩指捲動' : '只有觸控筆能寫字，手指用來捲動';
+  /** Says what a tool is for the first time it is in hand. */
+  function explain(id: ToolId) {
+    const { explained, setExplained } = useNotesStore.getState();
+    const found = TOOLS.find((item) => item.id === id);
+    if (!found || explained.includes(id)) return;
+    setExplained(id);
+    say(`${found.label}：${found.help}`);
+  }
+
+  /** The toolbar's changes. Settings with only an icon are named as they change. */
+  function changeTool(changes: Partial<Toolbox>) {
+    setToolbox(changes);
+    if (changes.tool) explain(changes.tool);
+    if (changes.pen && changes.pen.pen !== toolbox.pen.pen) say(changes.pen.pen === 'fountain' ? '鋼筆：用觸控筆時，粗細隨力道變化' : '原子筆：粗細固定');
+    if (changes.eraser && changes.eraser.whole !== toolbox.eraser.whole) say(changes.eraser.whole ? '整筆擦掉' : '只擦碰到的地方');
+  }
+
+  function say(text: string) {
     setHint(text);
     // Android reads it out as it appears.
     if (process.env.EXPO_OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
+  }
+
+  /** Whether a finger writes, or scrolls and leaves writing to a stylus. */
+  function setFinger(writes: boolean) {
+    setToolbox({ stylusOnly: !writes });
+    say(writes ? '手指可以寫字，用兩指捲動' : '只有觸控筆能寫字，手指用來捲動');
   }
 
   /** Has the canvas hand over typed text still being edited, then writes everything. */
@@ -142,7 +164,7 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
       session.flush();
     };
   }, [session]);
-  // Android's back closes the note as 關閉 does; over it, 名稱與資料夾 has its own.
+  // Android's back closes the note as 關閉 does; over it, 名稱與科目 has its own.
   const focused = useIsFocused();
   useEffect(() => {
     if (!focused) return;
@@ -158,6 +180,7 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
       case 'ready':
         setState(START);
         setReady(true);
+        if (!exportNext.current) explain(toolbox.tool);
         send({ type: 'init', pages: note.pages, tone: note.tone, theme, tool, stylusOnly, page: state.page || undefined });
         if (exportNext.current) {
           exportNext.current = false;
@@ -343,7 +366,7 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
     ready,
     state,
     toolbox,
-    setToolbox,
+    changeTool,
     setFinger,
     hint,
     exporting,

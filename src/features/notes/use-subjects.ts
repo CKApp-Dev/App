@@ -5,9 +5,12 @@ import { useTimetables } from '@/features/schedule/use-timetables';
 import { gradeOfClass } from '@/features/todo/school-days';
 import { useSchoolEvents } from '@/features/todo/use-school-events';
 import { useScheduleStore } from '@/store/schedule';
-import type { HexColor, RowMark } from '@/ui/types';
+import { useNotesStore } from '@/store/notes';
+import type { ChoiceOption, HexColor, RowMark } from '@/ui/types';
 
-/** The user's subjects for sorting notes, and the badge each has in its 課表 colour. */
+import { NO_SUBJECT_LABEL, subjectChoices } from './model';
+
+/** The timetable's subjects, and the badge each has in its 課表 colour. */
 export function useSubjects(scheme: 'light' | 'dark') {
   const rows = useScheduleStore((state) => state.rows);
   const userClass = useScheduleStore((state) => state.userClass);
@@ -15,7 +18,7 @@ export function useSubjects(scheme: 'light' | 'dark') {
   const palette = subjectPalette(rows, classTimetable(timetable.data, userClass));
   return {
     names: subjectNames(rows),
-    /** A strong colour for the subject's folder, or undefined for one the student made. */
+    /** A strong colour for the subject, or undefined for one the timetable does not have. */
     color(subject: string): HexColor | undefined {
       const hue = palette.get(subject);
       return hue && (subjectDot(hue, scheme) as HexColor);
@@ -26,6 +29,20 @@ export function useSubjects(scheme: 'light' | 'dark') {
       return { kind: 'period', lines: [[...subject][0] ?? '筆'], ...(hue ? hueSwatch(hue, scheme) : {}) };
     },
   };
+}
+
+/** The choice that lets the student type a subject. */
+export const TYPED = 'typed:';
+
+/** Every subject a note can be put in: the timetable's, the student's own, any in use, common ones, and typing another. */
+export function useSubjectOptions(timetable: readonly string[], ...others: readonly string[]): ChoiceOption[] {
+  const notes = useNotesStore((state) => state.notes);
+  const made = useNotesStore((state) => state.folders);
+  return [
+    { label: '自己輸入…', value: TYPED },
+    ...subjectChoices(timetable, made, notes.map((note) => note.subject), others).map((name) => ({ label: name, value: name })),
+    { label: NO_SUBJECT_LABEL, value: '' },
+  ];
 }
 
 /** The subject being taught at `now`, or '' outside a lesson. */

@@ -1,4 +1,4 @@
-// /note-folder (modal): a new folder's name, or with `name` a folder's new one.
+// /note-folder (modal): a new subject's name, or with `name` a subject's new one.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
@@ -36,10 +36,10 @@ export default function FolderEditorScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: before ? '重新命名資料夾' : '新資料夾' }} />
+      <Stack.Screen options={{ title: before ? '重新命名科目' : '新增科目' }} />
       <HeaderActions {...formHeader(() => router.back(), save, name.trim() !== '', before ? '儲存' : '建立')} />
       <ListScreen>
-        <Section footer={before ? undefined : '例如「段考複習」或「社團」。課表的科目有筆記時會自動有資料夾，不用自己建立。'}>
+        <Section footer={before ? undefined : '可以輸入任何名稱，例如「多元選修」、「段考複習」或「社團」。課表的科目寫了筆記就會自動出現。'}>
           <TextFieldRow
             label="名稱"
             value={name}

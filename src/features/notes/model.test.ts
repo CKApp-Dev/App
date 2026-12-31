@@ -1,6 +1,6 @@
 import { describe, expect, test } from '@jest/globals';
 
-import {
+import { cleanSubject, subjectChoices,
   applyPatch,
   coverKey,
   cleanShareCode,
@@ -203,6 +203,17 @@ test('a copy of a public note is credited in lists and in its PDF', () => {
   expect(exportTitle({ title: '數學', origin: { author: '小明' } })).toBe('數學');
   const long = exportTitle({ title: '長'.repeat(MAX_TITLE), origin: { ...origin, author: '名'.repeat(16) } });
   expect(exportFileName(long)).toMatch(/名，CC BY-NC-ND 4\.0）\.pdf$/);
+});
+
+test('subjects to choose from: the student’s first, then common ones, each once', () => {
+  const choices = subjectChoices(['數學', '專題'], ['社團'], ['', '數學', '去年的科目']);
+  expect(choices.slice(0, 4)).toEqual(['數學', '專題', '社團', '去年的科目']);
+  expect(choices).toContain('物理');
+  expect(new Set(choices).size).toBe(choices.length);
+  expect(choices).not.toContain('');
+  expect(cleanSubject('  多元  選修 ')).toBe('多元 選修');
+  expect([cleanSubject('其他'), cleanSubject(' ')]).toEqual(['', '']);
+  expect(cleanSubject('長'.repeat(30))).toHaveLength(20);
 });
 
 test('a public copy counts until it expires', () => {

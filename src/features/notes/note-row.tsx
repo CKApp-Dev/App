@@ -84,7 +84,7 @@ export function NoteRow({ note, now, mark, showFolder = false }: {
       actions={[
         {
           key: 'details',
-          label: '名稱與資料夾',
+          label: '名稱與科目',
           icon: icons.edit,
           onPress: () => router.push({ pathname: '/note-editor', params: { id: note.id } }),
         },

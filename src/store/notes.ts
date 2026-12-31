@@ -30,7 +30,7 @@ export interface NoteDetails {
 interface NotesState {
   /** Every note, deleted ones (最近刪除) included. What is drawn on the pages is in files (features/notes/files.ts). */
   notes: Note[];
-  /** Folders the student made, in that order. The timetable's subjects are folders without being here. */
+  /** Subjects the student added, in that order. The timetable's are not here. */
   folders: string[];
   toolbox: Toolbox;
   /** Paper and colour of the last note made, for the next one. */
@@ -59,6 +59,12 @@ interface NotesState {
   /** Forgets notes for good; the caller deletes their files. */
   forget: (ids: readonly string[]) => void;
   setToolbox: (changes: Partial<Toolbox>) => void;
+  /** The tools whose first use has been explained. */
+  explained: ToolId[];
+  setExplained: (tool: ToolId) => void;
+  /** Whether 使用教學 was opened; until then the library points to it. */
+  guideSeen: boolean;
+  setGuideSeen: () => void;
 }
 
 const DEFAULT_TOOLBOX: Toolbox = {
@@ -96,6 +102,8 @@ export const useNotesStore = create<NotesState>()(
         notes: [],
         folders: [],
         toolbox: DEFAULT_TOOLBOX,
+        explained: [],
+        guideSeen: false,
         lastPaper: { paper: 'lined', tone: 'white' },
         addNote: (details, pages, id = newId()) => {
           const note = newNote(details, id, pages?.length ? pages : [newPage(details.paper)]);
@@ -139,16 +147,18 @@ export const useNotesStore = create<NotesState>()(
         setDeleted: (id, deletedAt) => change(id, (note) => ({ ...note, deletedAt })),
         forget: (ids) => set((state) => ({ notes: state.notes.filter((note) => !ids.includes(note.id)) })),
         setToolbox: (changes) => set((state) => ({ toolbox: { ...state.toolbox, ...changes } })),
+        setExplained: (tool) => set((state) => (state.explained.includes(tool) ? state : { explained: [...state.explained, tool] })),
+        setGuideSeen: () => set({ guideSeen: true }),
       };
     },
     {
       name: 'ck.notes',
       storage: persistStorage,
       version: 1,
-      partialize: ({ notes, folders, toolbox, lastPaper }) => ({ notes, folders, toolbox, lastPaper }),
+      partialize: ({ notes, folders, toolbox, lastPaper, explained, guideSeen }) => ({ notes, folders, toolbox, lastPaper, explained, guideSeen }),
       // A setting added to the toolbox later starts at its default.
       merge: (persisted, current) => {
-        const saved = (persisted ?? {}) as Partial<Pick<NotesState, 'notes' | 'folders' | 'toolbox' | 'lastPaper'>>;
+        const saved = (persisted ?? {}) as Partial<Pick<NotesState, 'notes' | 'folders' | 'toolbox' | 'lastPaper' | 'explained' | 'guideSeen'>>;
         return { ...current, ...saved, toolbox: { ...current.toolbox, ...saved.toolbox } };
       },
     },

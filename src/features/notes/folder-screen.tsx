@@ -48,8 +48,8 @@ export default function FolderScreen() {
           <Section plain>
             <EmptyState
               icon={icons.folder}
-              title="這個資料夾是空的"
-              description="在這裡新增筆記，或從其他筆記的「名稱與資料夾」移進來。"
+              title="這個科目還沒有筆記"
+              description="在這裡新增筆記，或從其他筆記的「名稱與科目」移進來。"
               action={{ label: '新筆記', onPress: create }}
             />
           </Section>

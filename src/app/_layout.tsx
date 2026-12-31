@@ -64,7 +64,8 @@ export default function RootLayout() {
           <Stack.Screen name="note-import" options={{ presentation: 'modal', title: '匯入 PDF', gestureEnabled: false }} />
           <Stack.Screen name="note-paper" options={{ presentation: 'modal', title: '這一頁的紙張' }} />
           <Stack.Screen name="note-cover" options={{ presentation: 'modal', title: '封面' }} />
-          <Stack.Screen name="note-folder" options={{ presentation: 'modal', title: '新資料夾' }} />
+          <Stack.Screen name="note-folder" options={{ presentation: 'modal', title: '新增科目' }} />
+          <Stack.Screen name="note-guide" options={{ presentation: 'modal', title: '使用教學' }} />
           <Stack.Screen name="note-share" options={{ presentation: 'modal', title: '分享給同學' }} />
           <Stack.Screen name="note-receive" options={{ presentation: 'modal', title: '輸入分享代碼' }} />
           <Stack.Screen name="verify-student" options={{ presentation: 'modal', title: '學生驗證' }} />
