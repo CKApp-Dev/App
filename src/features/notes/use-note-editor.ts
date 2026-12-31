@@ -373,6 +373,7 @@ export function useNoteEditor(
     toolbox,
     changeTool,
     setFinger,
+    say,
     hint,
     exporting,
     page,

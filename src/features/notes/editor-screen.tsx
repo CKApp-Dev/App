@@ -17,7 +17,7 @@ import { TONE_COLORS } from './engine/paper';
 import type { FromEngine, ToEngine } from './engine/protocol';
 import type { Note } from './model';
 import { openVerify, useStartSession } from './student-gate';
-import { NoteToolbar } from './toolbar';
+import { NoteToolbar, ShowToolbar } from './toolbar';
 import { useNoteEditor } from './use-note-editor';
 import { WebPage, type WebPageHandle } from './web-page';
 import { useOpenNoteWriter } from './writer';
@@ -81,6 +81,13 @@ function NoteEditor({ note, readOnly, exportOnOpen }: { note: Note; readOnly: bo
   const { state, page, pageIndex, toolbox, exporting } = editor;
   const busy = !editor.ready || exporting !== null;
   const top = width >= TABLET_WIDTH;
+  // Every note opens with its tools: someone new would not know to look for them.
+  const [toolsHidden, setToolsHidden] = useState(false);
+
+  function hideTools() {
+    setToolsHidden(true);
+    editor.say(`工具列收起來了，${top ? '右上角' : '右下角'}的「工具」可以再打開`);
+  }
 
   const tapes: HeaderMenuEntry[] = state.hasTape
     ? [
@@ -127,7 +134,7 @@ function NoteEditor({ note, readOnly, exportOnOpen }: { note: Note; readOnly: bo
     guide,
   ];
 
-  const toolbar = readOnly ? <ReadOnlyBar bottomInset={top ? 0 : insets.bottom} /> : (
+  const toolbar = readOnly ? <ReadOnlyBar bottomInset={top ? 0 : insets.bottom} /> : toolsHidden ? null : (
     <NoteToolbar
       toolbox={toolbox}
       selection={state.selection}
@@ -138,6 +145,7 @@ function NoteEditor({ note, readOnly, exportOnOpen }: { note: Note; readOnly: bo
       onSelection={editor.act}
       onPhoto={editor.choosePhoto}
       onFinger={editor.setFinger}
+      onHide={hideTools}
     />
   );
 
@@ -172,7 +180,7 @@ function NoteEditor({ note, readOnly, exportOnOpen }: { note: Note; readOnly: bo
         <View style={styles.pages}>
           <WebPage<ToEngine, FromEngine> ref={canvas} page={EDITOR_PAGE} onMessage={editor.onMessage} onError={() => setFailed(true)} />
           {editor.ready ? (
-            <View pointerEvents="none" style={[styles.counter, { backgroundColor: palette.surface }]}>
+            <View pointerEvents="none" style={[styles.counter, toolsHidden && top ? styles.counterAside : null, { backgroundColor: palette.surface }]}>
               <Text
                 maxFontSizeMultiplier={1.6}
                 accessibilityLabel={`第 ${pageIndex + 1} 頁，共 ${note.pages.length} 頁`}
@@ -182,7 +190,7 @@ function NoteEditor({ note, readOnly, exportOnOpen }: { note: Note; readOnly: bo
             </View>
           ) : null}
           {editor.hint && !busy && !failed ? (
-            <View pointerEvents="none" style={styles.hint}>
+            <View pointerEvents="none" style={[styles.hint, toolsHidden ? { bottom: top ? insets.bottom + 16 : insets.bottom + 68 } : null]}>
               <Text
                 maxFontSizeMultiplier={1.6}
                 accessibilityLiveRegion="polite"
@@ -190,6 +198,13 @@ function NoteEditor({ note, readOnly, exportOnOpen }: { note: Note; readOnly: bo
                 {editor.hint}
               </Text>
             </View>
+          ) : null}
+          {toolsHidden && !busy && !failed ? (
+            <ShowToolbar
+              tool={toolbox.tool}
+              style={[styles.show, top ? { top: 10 } : { bottom: insets.bottom + 12 }]}
+              onPress={() => setToolsHidden(false)}
+            />
           ) : null}
           {busy || failed ? (
             <View style={styles.cover}>
@@ -216,6 +231,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   pages: { flex: 1 },
   counter: { position: 'absolute', top: 10, right: 10, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, opacity: 0.92 },
+  /** Beside 顯示工具列, which takes the corner. */
+  counterAside: { top: 18, right: 116 },
+  show: { position: 'absolute', right: 12 },
   counterText: { fontSize: 13, fontVariant: ['tabular-nums'] },
   hint: { position: 'absolute', bottom: 16, left: 16, right: 16, alignItems: 'center' },
   hintText: { fontSize: 15, borderRadius: 16, overflow: 'hidden', paddingHorizontal: 16, paddingVertical: 10, textAlign: 'center' },

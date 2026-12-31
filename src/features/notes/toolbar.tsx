@@ -2,14 +2,14 @@
 // of a tablet) the settings of the one in hand, or what can be done with the
 // selection. React Native views, as the page under them is.
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 
 import { Symbol } from '@/components/symbol';
 import type { Toolbox } from '@/store/notes';
 import { usePalette, type Palette } from '@/theme/palette';
 
-import type { EngineState, SelectionAction } from './engine/protocol';
+import type { EngineState, SelectionAction, ToolId } from './engine/protocol';
 import { TONE_COLORS } from './engine/paper';
 import {
   ERASER_SIZES,
@@ -37,24 +37,29 @@ interface ToolbarProps {
   onSelection: (action: SelectionAction) => void;
   onPhoto: () => void;
   onFinger: (writes: boolean) => void;
+  onHide: () => void;
 }
 
-export function NoteToolbar({ toolbox, selection, ink, top, bottomInset, onChange, onSelection, onPhoto, onFinger }: ToolbarProps) {
+export function NoteToolbar({ toolbox, selection, ink, top, bottomInset, onChange, onSelection, onPhoto, onFinger, onHide }: ToolbarProps) {
   const palette = usePalette();
   const finger = !toolbox.stylusOnly;
   const settings = (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      keyboardShouldPersistTaps="always"
-      style={styles.settings}
-      contentContainerStyle={styles.settingsContent}>
-      {selection ? (
-        <SelectionActions selection={selection} ink={ink} onSelection={onSelection} palette={palette} />
-      ) : (
-        <ToolSettings toolbox={toolbox} ink={ink} onChange={onChange} palette={palette} />
-      )}
-    </ScrollView>
+    <View style={styles.settingsRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="always"
+        style={styles.settings}
+        contentContainerStyle={styles.settingsContent}>
+        {selection ? (
+          <SelectionActions selection={selection} ink={ink} onSelection={onSelection} palette={palette} />
+        ) : (
+          <ToolSettings toolbox={toolbox} ink={ink} onChange={onChange} palette={palette} />
+        )}
+      </ScrollView>
+      <Divider palette={palette} />
+      <Choice label="收起工具列" ios={top ? 'chevron.up' : 'chevron.down'} android={top ? 'keyboard_arrow_up' : 'keyboard_arrow_down'} palette={palette} onPress={onHide} />
+    </View>
   );
   const tools = (
     <View style={styles.tools} accessibilityRole="toolbar">
@@ -85,6 +90,28 @@ export function NoteToolbar({ toolbox, selection, ink, top, bottomInset, onChang
       {top ? tools : settings}
       {top ? settings : tools}
     </View>
+  );
+}
+
+/** In the toolbar's place while it is hidden: brings it back, and shows the tool still in hand. */
+export function ShowToolbar({ tool, style, onPress }: { tool: ToolId; style: StyleProp<ViewStyle>; onPress: () => void }) {
+  const palette = usePalette();
+  const { ios, android, label } = TOOLS.find((item) => item.id === tool)!;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="顯示工具列"
+      accessibilityValue={{ text: label }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.show,
+        { backgroundColor: palette.surface, borderColor: palette.separator },
+        style,
+        pressed ? styles.pressed : null,
+      ]}>
+      <Symbol ios={ios} android={android} size={22} color={palette.tint} />
+      <Text maxFontSizeMultiplier={1.3} style={[styles.showText, { color: palette.tint }]}>工具</Text>
+    </Pressable>
   );
 }
 
@@ -338,7 +365,10 @@ const styles = StyleSheet.create({
   tools: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', maxWidth: 520, paddingHorizontal: 8, paddingVertical: 4 },
   icon: { width: 46, minHeight: 50, paddingVertical: 4, gap: 2, flexShrink: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   caption: { fontSize: 11, lineHeight: 14 },
-  settings: { flexGrow: 0, width: '100%' },
+  settingsRow: { flexDirection: 'row', alignItems: 'center', width: '100%', paddingRight: 8 },
+  settings: { flex: 1 },
+  show: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth },
+  showText: { fontSize: 15, fontWeight: '600' },
   // Centred while it fits, scrolled once it does not.
   settingsContent: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: 4, minHeight: 52, paddingHorizontal: 12, paddingVertical: 4 },
   swatch: { width: 40, height: 44, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },

@@ -10,9 +10,6 @@ import type { profilePayload } from './model';
 
 type ProfilePayload = ReturnType<typeof profilePayload>;
 
-/** What the student is verifying for, which picks the email with the code. */
-export type VerifyPurpose = 'study' | 'notes';
-
 const OFFLINE = '無法連線，請確認網路後再試一次。';
 
 // Codes whose message the server wrote for students; anything else (internal
@@ -46,8 +43,8 @@ export async function call<T>(name: string, data: object = {}): Promise<T> {
 }
 
 export const studyApi = {
-  requestCode: (studentId: string, profile: ProfilePayload, purpose: VerifyPurpose) =>
-    call<{ email: string; expiresInSeconds: number }>('studentRequestCode', { studentId, ...profile, purpose }),
+  requestCode: (studentId: string, profile: ProfilePayload) =>
+    call<{ email: string; expiresInSeconds: number }>('studentRequestCode', { studentId, ...profile }),
   verifyCode: (studentId: string, code: string) => call<{ studentId: string }>('studentVerifyCode', { studentId, code }),
   updateProfile: (profile: ProfilePayload) => call<{ ok: true }>('studentUpdateProfile', profile),
   signOut: () => call<{ ok: true }>('studentSignOut'),

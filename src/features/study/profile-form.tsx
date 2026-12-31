@@ -25,7 +25,7 @@ import {
   TextFieldRow,
 } from "@/ui";
 
-import { errorMessage, studyApi, type VerifyPurpose } from "./api";
+import { errorMessage, studyApi } from "./api";
 import {
   cleanStudentId,
   profileGaps,
@@ -64,7 +64,7 @@ function useCountdown(): [number, (seconds: number) => void] {
   ];
 }
 
-export function ProfileFormScreen({ mode, purpose = "study" }: { mode: "verify" | "edit"; purpose?: VerifyPurpose }) {
+export function ProfileFormScreen({ mode }: { mode: "verify" | "edit" }) {
   const session = useStudentSession();
   const student = session.status === "signedIn" ? session.student : null;
   const userClass = useScheduleStore((state) => state.userClass);
@@ -139,7 +139,6 @@ export function ProfileFormScreen({ mode, purpose = "study" }: { mode: "verify" 
       const result = await studyApi.requestCode(
         cleanStudentId(studentId),
         profilePayload(form),
-        purpose,
       );
       setSentTo(result.email);
       setStep("code");

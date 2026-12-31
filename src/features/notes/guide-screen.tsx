@@ -48,6 +48,7 @@ const GUIDE: readonly { title: string; footer?: string; topics: readonly Topic[]
       ...TOOLS.map(({ id, label, help }) => ({ title: label, help, icon: TOOL_ICONS[id] })),
       { title: '加入照片', help: PHOTO_HELP, icon: icons.photo },
       { title: '用手指寫字', help: FINGER_HELP, icon: icons.finger },
+      { title: '收起工具列', help: '點顏色那一排最右邊的箭頭，紙會變大，還是可以繼續寫。點「工具」就會再打開。', icon: icons.hideTools },
     ],
   },
   {
