@@ -57,7 +57,7 @@ export function WebPage<Out, In>({ ref, page, onMessage, onError }: WebPageProps
       hideKeyboardAccessoryView
       textZoom={100}
       allowsLinkPreview={false}
-      dataDetectorTypes="none"
+      dataDetectorTypes={['none']}
       webviewDebuggingEnabled={__DEV__}
     />
   );
