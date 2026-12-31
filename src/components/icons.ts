@@ -112,6 +112,7 @@ export const icons = {
   typing: Icon.select({ ios: 'textformat', android: import('@expo/material-symbols/text_fields.xml') }),
   tape: Icon.select({ ios: 'bandage', android: import('@expo/material-symbols/healing.xml') }),
   finger: Icon.select({ ios: 'hand.draw', android: import('@expo/material-symbols/touch_app.xml') }),
+  hideTools: Icon.select({ ios: 'chevron.down', android: import('@expo/material-symbols/keyboard_arrow_down.xml') }),
   save: Icon.select({ ios: 'square.and.arrow.down', android: import('@expo/material-symbols/download.xml') }),
   license: Icon.select({ ios: 'c.circle', android: import('@expo/material-symbols/copyright.xml') }),
   report: Icon.select({ ios: 'flag', android: import('@expo/material-symbols/flag.xml') }),

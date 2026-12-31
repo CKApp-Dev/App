@@ -532,7 +532,10 @@ pages and reports edits.
   are icons with a caption of one or two characters; their settings are icons,
   dots and colours only, with the words as accessibility labels. The first time
   a tool is in hand, a line over the page says what it is for (`tools.ts`), and
-  changing the kind of pen or eraser names it. The actions on a selection are greyed until there is
+  changing the kind of pen or eraser names it. A chevron at the end of the
+  settings row hides both rows for a larger page, and a 工具 button with the tool
+  still in hand takes their corner to bring them back (bottom right on phones,
+  top right on tablets). Each note opens with the tools shown. The actions on a selection are greyed until there is
   one. Every target is at least 40 × 44 pt from 360 pt wide.
 - A stylus always writes. The first time one is used, fingers scroll instead of
   drawing (用手指寫字 turns that back on; its icon is tinted when on and crossed out when
