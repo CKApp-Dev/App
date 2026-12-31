@@ -11,7 +11,9 @@ import { EmptyState, ListScreen, Section } from '@/ui';
 import { libraryNotes, NO_SUBJECT_LABEL } from './model';
 import { NoteCovers } from './note-covers';
 import { newNote, NoteRow, pickPdf } from './note-row';
+import { ReadOnlySection } from './student-gate';
 import { useSubjects } from './use-subjects';
+import { useNoteWriter } from './writer';
 
 export default function FolderScreen() {
   const { name = '' } = useLocalSearchParams<{ name?: string }>();
@@ -19,12 +21,13 @@ export default function FolderScreen() {
   const subjects = useSubjects(scheme);
   const now = useNow(30_000);
   const notes = libraryNotes(useNotesStore((state) => state.notes)).filter((note) => note.subject === name);
+  const writer = useNoteWriter();
   const create = () => newNote(name);
   return (
     <>
       <Stack.Screen options={{ title: name || NO_SUBJECT_LABEL }} />
       <HeaderActions
-        right={[
+        right={writer ? [
           {
             kind: 'menu',
             key: 'add',
@@ -35,9 +38,10 @@ export default function FolderScreen() {
               { key: 'pdf', label: '匯入 PDF 講義', icon: icons.pdf, onPress: () => void pickPdf(name) },
             ],
           },
-        ]}
+        ] : []}
       />
-      <ListScreen fab={{ label: '新筆記', icon: icons.add, onPress: create }}>
+      <ListScreen fab={writer ? { label: '新筆記', icon: icons.add, onPress: create } : undefined}>
+        {writer ? null : <ReadOnlySection />}
         {notes.length ? (
           <Section title={`${notes.length} 本筆記`}>
             {notes.map((note) => (
@@ -49,8 +53,8 @@ export default function FolderScreen() {
             <EmptyState
               icon={icons.folder}
               title="這個科目還沒有筆記"
-              description="在這裡新增筆記，或從其他筆記的「名稱與科目」移進來。"
-              action={{ label: '新筆記', onPress: create }}
+              description={writer ? '在這裡新增筆記，或從其他筆記的「名稱與科目」移進來。' : undefined}
+              action={writer ? { label: '新筆記', onPress: create } : undefined}
             />
           </Section>
         )}

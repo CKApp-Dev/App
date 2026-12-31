@@ -22,7 +22,7 @@ import { cleanSubject, subjectChoices,
   trashDaysLeft,
   uniqueTitle,
   type Note,
-  type NoteItem, creditLine, exportTitle, livePublic, MAX_TITLE,
+  type NoteItem, changePaper, isSheetBack, newPage, type NotePage, creditLine, exportTitle, livePublic, MAX_TITLE,
 } from './model';
 import { COVER_COLORS, INK_COLORS } from './palette';
 import { TONE_COLORS } from './engine/paper';
@@ -57,6 +57,34 @@ describe('patches', () => {
 
   test('only what changed is sent', () => {
     expect(diffItems([a, b, c], [a, b, c, d])).toEqual({ remove: [], add: [{ index: 3, item: d }] });
+  });
+});
+
+describe('作文稿紙', () => {
+  const a4 = { w: 800, h: 1131 };
+  const a3 = { w: 1600, h: 1131 };
+  const old: NotePage = { id: 'old', paper: 'essay', ...a4 };
+
+  test('is a wide sheet, and a page goes to it and back', () => {
+    const sheet = newPage('essay');
+    expect(sheet).toMatchObject(a3);
+    expect(changePaper(newPage('lined'), 'essay', [])).toMatchObject({ paper: 'essay', ...a3 });
+    expect(changePaper(sheet, 'lined', [text('a')])).toMatchObject({ paper: 'lined', ...a4 });
+  });
+
+  test('stays wide when writing would be cut off', () => {
+    expect(changePaper(newPage('essay'), 'lined', [{ ...text('a'), x: 1200 } as NoteItem])).toMatchObject({ paper: 'lined', ...a3 });
+  });
+
+  test('a PDF page keeps its shape', () => {
+    const page: NotePage = { id: 'pdf', paper: 'blank', w: 800, h: 450, background: 'a.jpg' };
+    expect(changePaper(page, 'essay', [])).toEqual({ ...page, paper: 'essay' });
+  });
+
+  test('every second sheet is a back, whatever is between them', () => {
+    const [a, b, c, lined] = [newPage('essay'), newPage('essay'), newPage('essay'), newPage('lined')];
+    const pages = [old, a, lined, b, c];
+    expect(pages.map((page) => isSheetBack(pages, page))).toEqual([false, false, false, true, false]);
   });
 });
 

@@ -18,13 +18,14 @@ import { COVER_PATTERNS, coverKey, type CoverPattern, type CoverStyle, type Note
 import { coverJob } from './note-covers';
 import { COVER_COLORS } from './palette';
 import { PictureGrid, Pictures } from './picture-grid';
+import { WriterGate } from './student-gate';
 
 const COLOR_OPTIONS = COVER_COLORS.map(({ label, value }) => ({ label, value, dot: value as HexColor }));
 
 export default function CoverScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const note = useNotesStore((state) => state.notes.find((item) => item.id === id));
-  if (note) return <CoverForm note={note} />;
+  if (note) return <WriterGate><CoverForm note={note} /></WriterGate>;
   return (
     <>
       <HeaderActions {...doneHeader(() => router.back())} />

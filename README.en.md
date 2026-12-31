@@ -32,7 +32,7 @@ Campus → 工具 → 筆記: handwritten class notes, with a stylus or a finger
 
 - Fountain pen (pressure), ballpoint, highlighter, erasers, lasso, typed text, and photos; hold still at the end of a stroke to straighten a line, circle, or polygon.
 - Study tape: cover an answer, tap to reveal it.
-- Lined, grid, dotted, blank, Cornell, mistake-log, vocabulary, and Chinese composition paper, in white, cream, or dark.
+- Lined, grid, dotted, blank, Cornell, mistake-log, vocabulary, and Chinese composition paper (laid out as the GSAT writing test's answer sheet, 38 columns of 22 characters), in white, cream, or dark.
 - Import a teacher's PDF handout and write on it; export a note as a PDF to share.
 - Filed by the timetable's subjects, with one tap to start a note for the current lesson; pins, search over titles and typed text, and 30 days to restore a deleted note.
 
@@ -41,6 +41,8 @@ Campus → 工具 → 筆記: handwritten class notes, with a stylus or a finger
 - A switch in the toolbar sets whether a finger writes or only scrolls.
 - Share a note with a 6-character code; the classmate gets their own copy. A code works for 30 days, and only students verified by their school email (the account 建中卷王 and 約開會 use) can share or open one.
 - A student can make a note public to every verified student under CC BY-NC-ND 4.0. 同學的公開筆記 lists public notes to read, save a copy of, or report.
+
+Writing notes, importing PDFs, subjects, and covers are only for students verified by their school email; after verifying once, a student can write offline. After signing out, the notes on the phone can only be read, exported, or deleted until the student verifies again.
 
 Notes are stored on the phone; there is no cloud sync, and a copy is uploaded only when a note is shared by code or made public. Sharing needs the `firebase/students` functions and Firestore rules in CK-App-Admin to be deployed first.
 

@@ -2,7 +2,7 @@
 // them, and turns touches into ink. It runs inside a WebView and talks to the
 // app only through ./protocol. `yarn build:notes` bundles it into
 // assets/notes/editor.html; run that after changing anything it imports.
-import { diffItems, newId, type ImageItem, type NoteItem, type NotePage, type ShapeItem, type StrokeItem, type TapeItem, type TextItem, type Tone } from '../model';
+import { diffItems, isAnswerSheet, isSheetBack, newId, type ImageItem, type NoteItem, type NotePage, type ShapeItem, type StrokeItem, type TapeItem, type TextItem, type Tone } from '../model';
 import { COVER_HEIGHT, COVER_WIDTH, drawCoverDesign, drawCoverPhoto } from './cover';
 import { drawItem, drawTape, LINE_HEIGHT, multiplies, resolveColor, textHeight } from './draw';
 import {
@@ -259,7 +259,7 @@ function invalidate(id: string, rect?: Rect) {
 
 /** Paper and everything on it but the tapes, whose state is not the page's. */
 function drawPage(ctx: CanvasRenderingContext2D, page: NotePage, region: Rect, onTone: Tone, print?: number) {
-  drawPaper(ctx, page, onTone, print);
+  drawPaper(ctx, page, onTone, print, isSheetBack(pages, page));
   if (page.background) {
     const image = imageFor(page.background);
     if (image) ctx.drawImage(image, 0, 0, page.w, page.h);
@@ -1250,6 +1250,13 @@ function reportState() {
 function setPages(next: NotePage[], show?: string) {
   finishText();
   cancelGesture();
+  const fit = fitScale();
+  const at = currentPage()?.page.id;
+  // A page on another paper can have another size.
+  for (const page of next) {
+    const before = placeOf(page.id)?.page;
+    if (before && (before.w !== page.w || before.h !== page.h)) bitmaps.delete(page.id);
+  }
   pages = next;
   const ids = new Set(pages.map((page) => page.id));
   for (const map of [contents, bitmaps]) for (const id of map.keys()) if (!ids.has(id)) map.delete(id);
@@ -1260,9 +1267,12 @@ function setPages(next: NotePage[], show?: string) {
   if (selection && !ids.has(selection.page)) select(null);
   layout();
   for (const page of pages) invalidate(page.id);
+  const refit = fitScale() / fit;
+  view.scale *= refit;
   clampView();
   schedule();
   if (show) showPage(show);
+  else if (refit !== 1 && at) showPage(at);
 }
 
 function insertImage(asset: string, uri: string, ratio: number) {
@@ -1346,11 +1356,13 @@ async function drawCoverOn(canvas: HTMLCanvasElement, ctx: CanvasRenderingContex
     }
   }
   await loadImages(page, items);
-  const scale = COVER_WIDTH / page.w;
+  // An answer sheet shows its right half, where the writing starts.
+  const across = isAnswerSheet(page) ? Math.min(page.w, (page.h * COVER_WIDTH) / COVER_HEIGHT) : page.w;
+  const scale = COVER_WIDTH / across;
   // A longer page shows its top.
   canvas.height = Math.max(1, Math.min(COVER_HEIGHT, Math.round(page.h * scale)));
   ctx.imageSmoothingQuality = 'high';
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.setTransform(scale, 0, 0, scale, (across - page.w) * scale, 0);
   contents.set(page.id, items);
   drawPage(ctx, page, { x: 0, y: 0, w: page.w, h: page.h }, onTone, print);
   drawTapes(ctx, page);

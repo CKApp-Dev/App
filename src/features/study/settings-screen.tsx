@@ -41,7 +41,7 @@ export default function StudySettingsScreen() {
   function confirmSignOut() {
     Alert.alert(
       "登出這支手機？",
-      "讀書紀錄會留在帳號裡，之後用學號重新驗證就能回來。",
+      "讀書紀錄會留在帳號裡，之後用學號重新驗證就能回來。驗證前，手機上的筆記只能看，不能寫。",
       [
         { text: "取消", style: "cancel" },
         { text: "登出", onPress: () => void run(studyApi.signOut, "已登出") },
@@ -52,7 +52,7 @@ export default function StudySettingsScreen() {
   function confirmDelete() {
     Alert.alert(
       "刪除建中卷王帳號？",
-      "帳號裡的個人資料與讀書紀錄會刪除，你也會離開所有群組，無法復原。這支手機上的紀錄會保留。",
+      "帳號裡的個人資料與讀書紀錄會刪除，你也會離開所有群組，無法復原。這支手機上的紀錄會保留，筆記則要重新驗證才能寫。",
       [
         { text: "取消", style: "cancel" },
         {

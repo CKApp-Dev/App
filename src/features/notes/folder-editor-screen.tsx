@@ -9,9 +9,14 @@ import { usePalette } from '@/theme/palette';
 import { ListScreen, Notice, Section, TextFieldRow } from '@/ui';
 
 import { folderProblem, libraryNotes, MAX_FOLDER, noteFolders } from './model';
+import { WriterGate } from './student-gate';
 import { useSubjects } from './use-subjects';
 
 export default function FolderEditorScreen() {
+  return <WriterGate><FolderForm /></WriterGate>;
+}
+
+function FolderForm() {
   const { name: before } = useLocalSearchParams<{ name?: string }>();
   const { scheme } = usePalette();
   const subjects = useSubjects(scheme);

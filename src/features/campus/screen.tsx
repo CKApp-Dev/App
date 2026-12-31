@@ -41,7 +41,7 @@ export default function CampusScreen() {
   );
   const notesSubtitle = noteCount
     ? `${noteCount} 本筆記`
-    : "手寫、畫重點，在 PDF 講義上寫字";
+    : "手寫、在 PDF 講義上寫字（限建中學生）";
   const youbikeCount = useTransportStore((state) => state.youbike.length);
   const metroCount = useTransportStore((state) => state.metro.length);
   // The followed stations' numbers, fetched once (not polled) while 校園 is open.

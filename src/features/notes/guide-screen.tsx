@@ -35,6 +35,7 @@ interface Topic {
 const GUIDE: readonly { title: string; footer?: string; topics: readonly Topic[] }[] = [
   {
     title: '開始',
+    footer: '寫筆記只限建中學生：先用學校信箱驗證一次，之後沒有網路也能寫。',
     topics: [
       { title: '新筆記', help: '右上角的 ＋。選科目和紙張就能開始寫。', icon: icons.newNote },
       { title: '匯入 PDF 講義', help: '右上角的 ＋。把老師的講義變成筆記，直接寫在上面。', icon: icons.pdf },
@@ -68,7 +69,7 @@ const GUIDE: readonly { title: string; footer?: string; topics: readonly Topic[]
   },
   {
     title: '分享',
-    footer: '分享給同學要先驗證建中學生身分，匯出 PDF 不用。',
+    footer: '分享和看同學的筆記要連上網路，匯出 PDF 不用。',
     topics: [
       { title: '匯出 PDF', help: '存成檔案、列印，或傳到其他 App。', icon: icons.exportPdf },
       { title: '用代碼給指定的同學', help: '產生 6 碼代碼傳給對方。對方在 ＋ 選「輸入分享代碼」，會拿到自己的副本。', icon: icons.hashtag },

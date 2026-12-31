@@ -12,6 +12,7 @@ import { EmptyState, ListScreen, PickerRow, Section, TextFieldRow } from '@/ui';
 
 import { cleanSubject, defaultTitle, libraryNotes, MAX_FOLDER, MAX_TITLE, TONES, uniqueTitle, type Note } from './model';
 import { PaperPicker, PaperPictures } from './paper-picker';
+import { WriterGate } from './student-gate';
 import { TYPED, useSubjectOptions, useSubjects } from './use-subjects';
 
 const TONE_OPTIONS = TONES.map(({ id, label }) => ({ value: id, label }));
@@ -20,12 +21,16 @@ const PAPER_HINTS: Partial<Record<Note['paper'], string>> = {
   cornell: '左邊寫關鍵字，右邊寫筆記，下面寫總結，適合考前複習。',
   mistakes: '抄下題目、你的答案和正確解法，記下為什麼錯。',
   vocab: '單字、詞性、意思和例句，搭配遮字膠帶就能自己考自己。',
-  essay: '直式稿紙，每行 25 字、每頁 500 字，練習作文用。',
+  essay: '學測國寫答題卷的格式：直式，每行 22 字，一頁 38 行。第一張寫第一大題，加一頁寫第二大題。',
 };
 
 const close = () => router.back();
 
 export default function NoteDetailsScreen() {
+  return <WriterGate><NoteDetails /></WriterGate>;
+}
+
+function NoteDetails() {
   const params = useLocalSearchParams<{ id?: string; subject?: string }>();
   const note = useNotesStore((state) => state.notes.find((item) => item.id === params.id));
   if (params.id && !note) {

@@ -1,7 +1,7 @@
 // The papers as small pictures to choose from, in the note's colour.
 import type { CoverJob } from './cover-canvas';
 import { TONE_COLORS } from './engine/paper';
-import { PAGE_HEIGHT, PAGE_WIDTH, PAPERS, type PaperId, type Tone } from './model';
+import { PAPERS, paperSize, type PaperId, type Tone } from './model';
 import { PictureGrid, Pictures } from './picture-grid';
 
 /** Papers with the same pattern all over are shown close up; the others whole. */
@@ -12,9 +12,10 @@ const pictureKey = (paper: PaperId, tone: Tone) => `paper ${paper} ${tone}`;
 function paperJob(paper: PaperId, tone: Tone): CoverJob {
   const close = CLOSE_UP.includes(paper);
   const zoom = close ? 0.35 : 1;
+  const { w, h } = paperSize(paper);
   return {
     key: pictureKey(paper, tone),
-    page: { id: `paper-${paper}`, paper, w: PAGE_WIDTH * zoom, h: PAGE_HEIGHT * zoom },
+    page: { id: `paper-${paper}`, paper, w: w * zoom, h: h * zoom },
     tone,
     print: close ? 1.3 : 2.4,
     items: () => [],

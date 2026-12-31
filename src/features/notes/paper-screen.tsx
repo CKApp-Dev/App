@@ -7,17 +7,24 @@ import { icons } from '@/components/icons';
 import { useNotesStore } from '@/store/notes';
 import { ListScreen, Section } from '@/ui';
 
-import type { PaperId } from './model';
+import { pageStorage } from './files';
+import { changePaper, type PaperId } from './model';
 import { PaperPicker, PaperPictures } from './paper-picker';
+import { WriterGate } from './student-gate';
 
 export default function PaperScreen() {
+  return <WriterGate><PaperChoice /></WriterGate>;
+}
+
+function PaperChoice() {
   const { id, page: pageId } = useLocalSearchParams<{ id: string; page: string }>();
   const note = useNotesStore((state) => state.notes.find((item) => item.id === id));
   const page = note?.pages.find((item) => item.id === pageId);
 
   function choose(paper: PaperId) {
     if (note && page && page.paper !== paper) {
-      useNotesStore.getState().setPages(note.id, note.pages.map((item) => (item.id === page.id ? { ...item, paper } : item)));
+      const changed = changePaper(page, paper, pageStorage(note.id).read(page.id));
+      useNotesStore.getState().setPages(note.id, note.pages.map((item) => (item.id === page.id ? changed : item)));
     }
     router.back();
   }

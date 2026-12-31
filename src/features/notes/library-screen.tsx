@@ -26,7 +26,9 @@ import {
 } from './model';
 import { coverUri, NoteCovers } from './note-covers';
 import { newNote, NoteRow, openNote, pickPdf } from './note-row';
+import { ReadOnlySection, UnverifiedWriter } from './student-gate';
 import { useCurrentSubject, useSubjects } from './use-subjects';
+import { useNoteWriter } from './writer';
 
 const ANDROID = process.env.EXPO_OS === 'android';
 /** Pictures of a folder's latest notes on its row. */
@@ -61,6 +63,7 @@ export default function NotesScreen() {
   const subjects = useSubjects(palette.scheme);
   const current = useCurrentSubject(now);
   const [search, setSearch] = useState('');
+  const writer = useNoteWriter();
   const guideSeen = useNotesStore((state) => state.guideSeen);
 
   // 最近刪除 is emptied of what has been there too long whenever 筆記 opens.
@@ -87,6 +90,17 @@ export default function NotesScreen() {
     openNote(addNote({ title: uniqueTitle(defaultTitle(current, new Date()), notes), subject: current, ...lastPaper }));
   }
 
+  const guide = { kind: 'icon', key: 'guide', label: '使用教學', icon: icons.help, onPress: openGuide } as const;
+  // Deleted notes count: they can still be put back.
+  if (!writer && !all.length) {
+    return (
+      <>
+        <HeaderActions right={[guide]} />
+        <UnverifiedWriter />
+      </>
+    );
+  }
+
   return (
     <>
       <Stack.SearchBar
@@ -101,8 +115,8 @@ export default function NotesScreen() {
           : null)}
       />
       <HeaderActions
-        right={[
-          { kind: 'icon', key: 'guide', label: '使用教學', icon: icons.help, onPress: openGuide },
+        right={writer ? [
+          guide,
           {
             kind: 'menu',
             key: 'add',
@@ -115,16 +129,18 @@ export default function NotesScreen() {
               { key: 'code', label: '輸入分享代碼', icon: icons.hashtag, onPress: () => router.push('/note-receive') },
             ],
           },
-        ]}
+        ] : [guide]}
       />
-      <ListScreen fab={{ label: '新筆記', icon: icons.add, onPress: create }}>
+      <ListScreen fab={writer ? { label: '新筆記', icon: icons.add, onPress: create } : undefined}>
+        {writer || search ? null : <ReadOnlySection />}
+
         {!guideSeen && !search ? (
           <Section>
             <Row title="第一次用筆記？" subtitle="看看每個工具和功能怎麼用" icon={icons.help} accessory="chevron" onPress={openGuide} />
           </Section>
         ) : null}
 
-        {current && !search ? (
+        {writer && current && !search ? (
           <Section title="現在這節課">
             <Row
               title={`開始記${current}筆記`}
@@ -161,7 +177,7 @@ export default function NotesScreen() {
                 trailingImages={folder.notes.flatMap((note) => coverUri(note) ?? []).slice(0, FOLDER_PICTURES)}
                 accessory="chevron"
                 onPress={() => router.push({ pathname: '/(tabs)/campus/notes/folder', params: { name: folder.name } })}
-                actions={folderActions(folder)}
+                actions={writer ? folderActions(folder) : undefined}
               />
             ))}
           </Section>
@@ -173,12 +189,12 @@ export default function NotesScreen() {
               icon={icons.notebook}
               title="還沒有筆記"
               description="用手指或觸控筆寫筆記、畫重點，也可以匯入老師的 PDF 講義，直接寫在上面。"
-              action={{ label: '新筆記', onPress: create }}
-              secondaryAction={{ label: '匯入 PDF 講義', onPress: () => void pickPdf(current) }}
+              action={writer ? { label: '新筆記', onPress: create } : undefined}
+              secondaryAction={writer ? { label: '匯入 PDF 講義', onPress: () => void pickPdf(current) } : undefined}
             />
           </Section>
         ) : (
-          <Section title={`${shown.length} 本筆記`} footer={shown.length ? `${NOTE_ACTIONS_HINT}，可以改名稱與科目、換封面、分享或刪除。` : undefined}>
+          <Section title={`${shown.length} 本筆記`} footer={shown.length ? `${NOTE_ACTIONS_HINT}，可以${writer ? '改名稱與科目、換封面、分享或刪除' : '匯出 PDF 或刪除'}。` : undefined}>
             {shown.length === 0 ? <TextBlock text={`找不到「${search.trim()}」。`} secondary /> : null}
             {shown.map((note) => (
               <NoteRow key={note.id} note={note} now={now} mark={subjects.mark(note.subject)} showFolder />

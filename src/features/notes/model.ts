@@ -4,7 +4,9 @@
 // may import React Native.
 import { formatMonthDayZh, isSameDay, pad2, addDays } from '@/lib/dates';
 
-/** Every page is this wide in page units; its height follows its shape. */
+import { itemRect } from './engine/geometry';
+
+/** A page is this wide in page units, but for 作文稿紙; its height follows its shape. */
 export const PAGE_WIDTH = 800;
 /** A4 at PAGE_WIDTH. */
 export const PAGE_HEIGHT = 1131;
@@ -203,7 +205,33 @@ export function newId(now = Date.now()): string {
 }
 
 export function newPage(paper: PaperId): NotePage {
-  return { id: newId(), paper, w: PAGE_WIDTH, h: PAGE_HEIGHT };
+  return { id: newId(), paper, ...paperSize(paper) };
+}
+
+/** 作文稿紙 is A3 on its side, as in the exam: two A4 pages side by side. The others are A4. */
+export function paperSize(paper: PaperId): Pick<NotePage, 'w' | 'h'> {
+  return { w: paper === 'essay' ? 2 * PAGE_WIDTH : PAGE_WIDTH, h: PAGE_HEIGHT };
+}
+
+/** Whether a page shows the exam's 作文稿紙. One made before that is upright and keeps its old grid; a PDF page covers its paper. */
+export function isAnswerSheet(page: NotePage): boolean {
+  return page.paper === 'essay' && !page.background && page.w > page.h;
+}
+
+/** Whether `page` is the back of an answer sheet: every second one in the note. */
+export function isSheetBack(pages: readonly NotePage[], page: NotePage): boolean {
+  return isAnswerSheet(page) && pages.filter(isAnswerSheet).findIndex(({ id }) => id === page.id) % 2 === 1;
+}
+
+/** `page` on another paper. It stays as large as it is when a smaller one would cut off what is on it. */
+export function changePaper(page: NotePage, paper: PaperId, items: readonly NoteItem[]): NotePage {
+  if (page.background) return { ...page, paper };
+  const { w, h } = paperSize(paper);
+  const fits = items.every((item) => {
+    const rect = itemRect(item);
+    return (rect.x + rect.w <= w || page.w <= w) && (rect.y + rect.h <= h || page.h <= h);
+  });
+  return fits ? { ...page, paper, w, h } : { ...page, paper };
 }
 
 export const MAX_TITLE = 60;

@@ -14,6 +14,7 @@ import { creditLine, formatEdited, livePublic, liveShare, TRASH_DAYS, type Note 
 import { coverUri } from './note-covers';
 import { refreshPublicNotes } from './public-notes';
 import { stopSharing, unpublish } from './share';
+import { useNoteWriter } from './writer';
 
 export const openNote = (id: string) => router.push({ pathname: '/note', params: { id } });
 
@@ -58,6 +59,7 @@ export function NoteRow({ note, now, mark, showFolder = false }: {
   /** Names its folder, in a list of notes from several. */
   showFolder?: boolean;
 }) {
+  const writer = useNoteWriter();
   const facts = [
     creditLine(note.origin),
     showFolder ? note.subject : '',
@@ -82,18 +84,22 @@ export function NoteRow({ note, now, mark, showFolder = false }: {
         onPress: () => useNotesStore.getState().setPinned(note.id, !note.pinned),
       }}
       actions={[
-        {
-          key: 'details',
-          label: '名稱與科目',
-          icon: icons.edit,
-          onPress: () => router.push({ pathname: '/note-editor', params: { id: note.id } }),
-        },
-        {
-          key: 'cover',
-          label: '封面',
-          icon: icons.photo,
-          onPress: () => router.push({ pathname: '/note-cover', params: { id: note.id } }),
-        },
+        ...(writer
+          ? [
+              {
+                key: 'details',
+                label: '名稱與科目',
+                icon: icons.edit,
+                onPress: () => router.push({ pathname: '/note-editor', params: { id: note.id } }),
+              },
+              {
+                key: 'cover',
+                label: '封面',
+                icon: icons.photo,
+                onPress: () => router.push({ pathname: '/note-cover', params: { id: note.id } }),
+              },
+            ]
+          : []),
         {
           key: 'pdf',
           label: '匯出 PDF',

@@ -1,6 +1,6 @@
 // The papers a page can be printed on (PAPERS in ../model.ts), in page units:
 // 800 wide for A4, so about 3.8 units to a millimetre.
-import type { NotePage, Tone } from '../model';
+import { isAnswerSheet, type NotePage, type Tone } from '../model';
 
 export interface ToneColors {
   paper: string;
@@ -120,8 +120,8 @@ function vocab(ctx: Context, colors: ToneColors, w: number, h: number) {
   ['單字', '詞性', '意思', '例句'].forEach((text, i) => label(ctx, colors, text, columns[i] + 12, top + 26));
 }
 
-/** 作文稿紙: 20 columns of 25 characters, written top to bottom from the right. */
-function essay(ctx: Context, colors: ToneColors, w: number, h: number) {
+/** 作文稿紙 as it was before it followed the exam's: pages already written on keep it. */
+function oldEssay(ctx: Context, colors: ToneColors, w: number, h: number) {
   const columns = 20;
   const rows = 25;
   const pitch = (w - 2 * MARGIN) / columns;
@@ -137,7 +137,142 @@ function essay(ctx: Context, colors: ToneColors, w: number, h: number) {
   lines(ctx, colors.border, 0.8, segments);
 }
 
-export function drawPaper(ctx: Context, page: NotePage, tone: Tone, print = 1) {
+/** The inks 作文稿紙 is printed in, besides the tone's own. */
+const SHEET_COLORS: Record<Tone, { grid: string; number: string; mark: string; red: string }> = {
+  white: { grid: '#93CFA2', number: '#2F8F47', mark: '#E7F6EC', red: '#D92D20' },
+  cream: { grid: '#93C08F', number: '#3A7D3F', mark: '#EBEFD6', red: '#C9301F' },
+  dark: { grid: '#3A6B4A', number: '#7CC48F', mark: '#24312A', red: '#FF8A7A' },
+};
+const KAI = '"BiauKaiTC", "BiauKai", "Kaiti TC", "STKaiti", "PingFang TC", "Noto Serif CJK TC", "Noto Sans CJK TC", serif';
+const MING = '"Times New Roman", "Songti TC", "PingFang TC", "Noto Serif CJK TC", "Noto Sans CJK TC", serif';
+
+/** Words with their middle at (x, y). */
+function centred(ctx: Context, text: string, x: number, y: number) {
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y);
+}
+
+/** Words from top to bottom, the first centred at y. */
+function vertical(ctx: Context, words: Iterable<string>, x: number, y: number, pitch: number) {
+  let at = y;
+  for (const word of words) {
+    centred(ctx, word, x, at);
+    at += pitch;
+  }
+}
+
+const SHEET_NOTICE =
+  '1.限在作答區內作答，並應標明題號，且依題號作答，本頁作答區共836格。2.請妥善分配作答時間。3.答題卷應保持清潔完整，不得污損、塗改或破壞應試號碼、條碼、姓名；作答區不得書寫考生姓名、應試號碼或與答案無關之文字或符號。';
+
+/**
+ * 作文稿紙: the answer sheet of the GSAT's 國寫 (大考中心's of 115), A3 on its
+ * side with 38 columns of 22 characters in 1 cm squares, written top to bottom
+ * from the right. The front is for 第一大題 and the back for 第二大題; the grid is
+ * in the same place on both.
+ */
+function essay(ctx: Context, colors: ToneColors, tone: Tone, back: boolean) {
+  const { grid, number, mark, red } = SHEET_COLORS[tone];
+  const columns = 38;
+  const rows = 22;
+  const cell = 38;
+  const left = 40;
+  const top = 196;
+  const right = left + columns * cell;
+  const bottom = top + rows * cell;
+  const edge = right + 54;
+  const question = back ? '第二大題' : '第一大題';
+
+  ctx.fillStyle = mark;
+  ctx.font = `151px ${KAI}`;
+  vertical(ctx, question, 1048, 378, 174);
+  vertical(ctx, '作答區', 591, 378, 258);
+
+  const segments = ruled(left, right, top, bottom, cell);
+  for (let x = left; x <= right; x += cell) segments.push([x, top, x, bottom]);
+  lines(ctx, grid, 0.8, segments);
+  ctx.fillStyle = number;
+  ctx.font = `13px ${MING}`;
+  for (let c = 1; c <= columns; c += 1) {
+    const x = right - (c - 0.5) * cell;
+    centred(ctx, String(c), x, top - 7);
+    centred(ctx, String(c), x, bottom + 9);
+  }
+  for (let r = 5; r <= rows; r += 5) {
+    const y = top + (r - 0.5) * cell;
+    centred(ctx, String(r), left - 11, y);
+    centred(ctx, String(r), right + 9, y);
+  }
+
+  // Beside the first column: which question this is, and the rules.
+  lines(ctx, colors.label, 0.7, [[right, top, edge, top], [edge, top, edge, bottom], [right, bottom, edge, bottom]]);
+  ctx.fillStyle = colors.ink;
+  ctx.font = `500 25px ${MING}`;
+  vertical(ctx, `${question}作答區`, right + 36, top + 16, 25.2);
+  ctx.font = `12px ${MING}`;
+  const pitch = 12.3;
+  vertical(ctx, '注意：', right + 43, top + 191, pitch);
+  let x = right + 43;
+  let y = top + 191 + 3.5 * pitch;
+  // A number stays in one piece.
+  for (const word of SHEET_NOTICE.match(/\d+\.?|\D/g) ?? []) {
+    if (y > bottom - pitch / 2) {
+      x -= 16.5;
+      y = top + 191 + 4.5 * pitch;
+    }
+    centred(ctx, word, x, y);
+    y += pitch;
+  }
+
+  ctx.font = `30px ${KAI}`;
+  vertical(ctx, '學科能力測驗答題卷', edge + 27, top + 22, 44);
+  vertical(ctx, '國語文寫作能力測驗', edge + 27, top + 22 + 10 * 44, 44);
+  // Where the exam's has the year.
+  ctx.font = `600 13px ${MING}`;
+  centred(ctx, '練習', edge + 27, top + 22 + 9 * 44);
+  ctx.strokeStyle = colors.ink;
+  ctx.lineWidth = weight;
+  ctx.beginPath();
+  ctx.arc(edge + 27, top + 22 + 9 * 44, 18, 0, 2 * Math.PI);
+  ctx.stroke();
+  for (const markX of [46, edge + 2]) for (const markY of [45, 1070]) ctx.fillRect(markX, markY, 15, 15);
+
+  // 從此寫起, over the first column.
+  const first = right - cell / 2;
+  ctx.fillStyle = red;
+  ctx.font = `16px ${MING}`;
+  vertical(ctx, question, right + 31, 115, 16);
+  vertical(ctx, '從此寫起', right + 15, 115, 16);
+  lines(ctx, red, 2, [[right + 4, 140, first, 140], [first, 139, first, 168]]);
+  ctx.beginPath();
+  ctx.moveTo(first - 5, 166);
+  ctx.lineTo(first + 5, 166);
+  ctx.lineTo(first, 176);
+  ctx.fill();
+  ctx.font = `600 15px ${KAI}`;
+  vertical(ctx, back ? '正面為第一大題作答區' : '背面為第二大題作答區', left - 12, top + 570, 17);
+  if (back) return;
+
+  // Name and signature, on the front only.
+  ctx.font = `bold 14px ${KAI}`;
+  centred(ctx, '請 用 正 楷 簽 全 名', 1002, 125);
+  box(ctx, colors, 829, 33, 287, 100);
+  box(ctx, colors, 1140, 33, 287, 100);
+  lines(ctx, colors.border, 1.2, [[829, 57, 1116, 57], [887, 57, 887, 133]]);
+  ctx.fillStyle = colors.ink;
+  ctx.font = `14px ${KAI}`;
+  centred(ctx, '確認答題卷應試號碼與姓名正確無誤', 972.5, 46);
+  ctx.font = `13px ${KAI}`;
+  centred(ctx, '確認後', 858, 82);
+  centred(ctx, '考生簽名', 858, 109);
+  centred(ctx, '應試號碼、條碼、姓名（不得污損、塗改或破壞）', 1283.5, 23);
+  ctx.textAlign = 'left';
+  ctx.fillText('※考試開始鈴響起，經確認確為本人之應試號碼與姓名後，', 829, 149);
+  ctx.fillText('於「確認後考生簽名」欄以正楷簽全名。', 842, 166);
+}
+
+/** `back` prints the back of a paper that has one (作文稿紙). */
+export function drawPaper(ctx: Context, page: NotePage, tone: Tone, print = 1, back = false) {
   const printed = TONE_COLORS[tone];
   // Shrunk to a thumbnail, the light rules would vanish.
   const colors = print > 1 ? { ...printed, line: printed.border } : printed;
@@ -173,7 +308,8 @@ export function drawPaper(ctx: Context, page: NotePage, tone: Tone, print = 1) {
       vocab(ctx, colors, w, h);
       break;
     case 'essay':
-      essay(ctx, colors, w, h);
+      if (isAnswerSheet(page)) essay(ctx, colors, tone, back);
+      else oldEssay(ctx, colors, w, h);
       break;
     case 'blank':
       break;

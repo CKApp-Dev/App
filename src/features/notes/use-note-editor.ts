@@ -43,7 +43,12 @@ export function activeTool(toolbox: Toolbox): ActiveTool {
 
 const START: EngineState = { canUndo: false, canRedo: false, page: '', selection: null, hasTape: false };
 
-export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefObject<WebPageHandle<ToEngine> | null>, exportOnOpen: boolean) {
+export function useNoteEditor(
+  note: Note,
+  scheme: 'light' | 'dark',
+  canvas: RefObject<WebPageHandle<ToEngine> | null>,
+  { readOnly, exportOnOpen }: { readOnly: boolean; exportOnOpen: boolean },
+) {
   const { id } = note;
   const toolbox = useNotesStore((state) => state.toolbox);
   const setToolbox = useNotesStore((state) => state.setToolbox);
@@ -69,8 +74,8 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
     });
   });
   const send = (message: ToEngine) => canvas.current?.send(message);
-  const tool = activeTool(toolbox);
-  const stylusOnly = toolbox.stylusOnly ?? false;
+  const tool: ActiveTool = readOnly ? { id: 'select' } : activeTool(toolbox);
+  const stylusOnly = readOnly || (toolbox.stylusOnly ?? false);
   const theme = ENGINE_THEMES[scheme];
 
   // Each part goes to the canvas when it changes; `init` carries them all at first.
@@ -180,8 +185,8 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
       case 'ready':
         setState(START);
         setReady(true);
-        if (!exportNext.current) explain(toolbox.tool);
-        send({ type: 'init', pages: note.pages, tone: note.tone, theme, tool, stylusOnly, page: state.page || undefined });
+        if (!exportNext.current && !readOnly) explain(toolbox.tool);
+        send({ type: 'init', pages: note.pages, tone: note.tone, theme, tool, stylusOnly, readOnly, page: state.page || undefined });
         if (exportNext.current) {
           exportNext.current = false;
           sendExport();
@@ -200,7 +205,7 @@ export function useNoteEditor(note: Note, scheme: 'light' | 'dark', canvas: RefO
         setState(message.state);
         break;
       case 'stylus':
-        if (toolbox.stylusOnly === null) setFinger(false);
+        if (!readOnly && toolbox.stylusOnly === null) setFinger(false);
         break;
       case 'addPage':
         addPage(note.pages[note.pages.length - 1]?.id);

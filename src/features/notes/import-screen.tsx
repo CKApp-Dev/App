@@ -15,6 +15,7 @@ import type { FromImporter, ToImporter } from './engine/protocol';
 import { deleteNoteFiles, saveJpeg } from './files';
 import { importRequest } from './import-request';
 import { libraryNotes, newId, PAGE_WIDTH, pdfTitle, uniqueTitle, type NotePage } from './model';
+import { WriterGate } from './student-gate';
 import { WebPage, type WebPageHandle } from './web-page';
 
 const IMPORT_PAGE = require('@/assets/notes/pdf-import.html') as number;
@@ -31,6 +32,10 @@ const FAILURES: Record<Extract<FromImporter, { type: 'failed' }>['reason'], stri
 };
 
 export default function ImportScreen() {
+  return <WriterGate><Import /></WriterGate>;
+}
+
+function Import() {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const [request] = useState(importRequest);

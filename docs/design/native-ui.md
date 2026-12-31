@@ -514,6 +514,11 @@ pages and reports edits.
   are shown close up and all are printed heavier, or a thumbnail looks blank. A
   paper chosen here is for new pages; one page's is changed at 這一頁的紙張
   (`/note-paper`, modal), where a tap applies it.
+- 作文稿紙 follows the GSAT 國寫 answer sheet (大考中心, 115): A3 on its side, 38
+  columns of 22 one-centimetre squares, 第一大題 and 第二大題 on every other sheet.
+  It says 練習 in place of the year and does not name 大考中心. Its thumbnail and
+  cover show the right half, where the writing starts. Sheets made before this
+  are upright and keep their old grid, so the writing on them still fits it.
 - A note (`/note`, full screen, no swipe to dismiss as it would fight the pen):
   header 關閉, 復原, 重做, a 分享 menu (匯出 PDF, 分享給同學) and a 更多 menu
   (加一頁, this page's actions and paper, tapes, 名稱與科目, 封面, 使用教學). Pages scroll vertically with a page
@@ -566,8 +571,14 @@ pages and reports edits.
   to the classmate's own notes and opens it; later edits are not passed on.
 - All of these need a verified 建中 student (`student-gate.tsx`): the same account as
   建中卷王 and 約開會, verified over the sheet at `/verify-student`. The server
-  checks it (CK-App-Admin `firebase/students` and `firestore.rules`). Writing and
-  匯出 PDF need no account.
+  checks it (CK-App-Admin `firebase/students` and `firestore.rules`).
+- Writing needs one too (`writer.ts`): new notes, 匯入 PDF, 科目, 封面, 紙張 and any
+  edit. Only the app checks this, as notes never leave the phone. A phone that was a
+  student's keeps writing without a connection, until the server says it is signed
+  out; a screen already open can be finished. Anyone else sees the way to verify in
+  place of an empty library. After signing out the notes stay: the library shows them
+  under a verify row, they open read-only with the way to verify in place of the
+  tools, and can be exported, deleted and put back.
 - A shared note holds about 14 MB of pictures at most; a larger one is refused
   with a pointer to 匯出 PDF. What arrives is checked field by field
   (`share-bundle.ts`).

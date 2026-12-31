@@ -3,7 +3,7 @@
 // docs/design/native-ui.md, "筆記 (Notes)".
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderActions, type HeaderMenuEntry } from '@/components/header-actions';
@@ -16,9 +16,11 @@ import { EmptyState, ListScreen, Section } from '@/ui';
 import { TONE_COLORS } from './engine/paper';
 import type { FromEngine, ToEngine } from './engine/protocol';
 import type { Note } from './model';
+import { openVerify, useStartSession } from './student-gate';
 import { NoteToolbar } from './toolbar';
 import { useNoteEditor } from './use-note-editor';
 import { WebPage, type WebPageHandle } from './web-page';
+import { useOpenNoteWriter } from './writer';
 
 const EDITOR_PAGE = require('@/assets/notes/editor.html') as number;
 
@@ -28,6 +30,8 @@ const TABLET_WIDTH = 700;
 export default function NoteScreen() {
   const { id, export: exports } = useLocalSearchParams<{ id: string; export?: string }>();
   const note = useNotesStore((state) => state.notes.find((item) => item.id === id));
+  const writer = useOpenNoteWriter();
+  const [openedAsWriter] = useState(writer);
   if (!note) {
     return (
       <>
@@ -40,21 +44,52 @@ export default function NoteScreen() {
       </>
     );
   }
-  return <NoteEditor key={note.id} note={note} exportOnOpen={exports === '1'} />;
+  // Verifying from an open note opens it again to write in, but does not export it again.
+  return (
+    <NoteEditor
+      key={`${note.id} ${writer}`}
+      note={note}
+      readOnly={!writer}
+      exportOnOpen={exports === '1' && writer === openedAsWriter}
+    />
+  );
 }
 
-function NoteEditor({ note, exportOnOpen }: { note: Note; exportOnOpen: boolean }) {
+/** In place of the tools, for someone who may only read the note. */
+function ReadOnlyBar({ bottomInset }: { bottomInset: number }) {
+  const palette = usePalette();
+  useStartSession();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={openVerify}
+      style={[styles.readOnly, { backgroundColor: palette.surface, paddingBottom: bottomInset + 12 }]}>
+      <Text style={[styles.readOnlyText, { color: palette.textSecondary }]}>
+        寫筆記只限建中學生。<Text style={{ color: palette.tint }}>驗證身分</Text>
+      </Text>
+    </Pressable>
+  );
+}
+
+function NoteEditor({ note, readOnly, exportOnOpen }: { note: Note; readOnly: boolean; exportOnOpen: boolean }) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const canvas = useRef<WebPageHandle<ToEngine>>(null);
-  const editor = useNoteEditor(note, palette.scheme, canvas, exportOnOpen);
+  const editor = useNoteEditor(note, palette.scheme, canvas, { readOnly, exportOnOpen });
   const [failed, setFailed] = useState(false);
   const { state, page, pageIndex, toolbox, exporting } = editor;
   const busy = !editor.ready || exporting !== null;
   const top = width >= TABLET_WIDTH;
 
-  const menu: HeaderMenuEntry[] = [
+  const tapes: HeaderMenuEntry[] = state.hasTape
+    ? [
+        { key: 'cover', label: '膠帶全部蓋回', icon: icons.cover, onPress: () => editor.showTapes(false) },
+        { key: 'reveal', label: '膠帶全部掀開', icon: icons.reveal, onPress: () => editor.showTapes(true) },
+      ]
+    : [];
+  const guide: HeaderMenuEntry = { key: 'guide', label: '使用教學', icon: icons.help, onPress: () => router.push('/note-guide') };
+  const menu: HeaderMenuEntry[] = readOnly ? [...tapes, guide] : [
     { key: 'add', label: '加一頁', icon: icons.newNote, onPress: editor.addPage },
     {
       kind: 'submenu',
@@ -81,12 +116,7 @@ function NoteEditor({ note, exportOnOpen }: { note: Note; exportOnOpen: boolean 
           },
         ]
       : []),
-    ...(state.hasTape
-      ? [
-          { key: 'cover', label: '膠帶全部蓋回', icon: icons.cover, onPress: () => editor.showTapes(false) },
-          { key: 'reveal', label: '膠帶全部掀開', icon: icons.reveal, onPress: () => editor.showTapes(true) },
-        ]
-      : []),
+    ...tapes,
     {
       key: 'details',
       label: '名稱與科目',
@@ -94,10 +124,10 @@ function NoteEditor({ note, exportOnOpen }: { note: Note; exportOnOpen: boolean 
       onPress: () => router.push({ pathname: '/note-editor', params: { id: note.id } }),
     },
     { key: 'front', label: '封面', icon: icons.photo, onPress: () => void editor.openCover() },
-    { key: 'guide', label: '使用教學', icon: icons.help, onPress: () => router.push('/note-guide') },
+    guide,
   ];
 
-  const toolbar = (
+  const toolbar = readOnly ? <ReadOnlyBar bottomInset={top ? 0 : insets.bottom} /> : (
     <NoteToolbar
       toolbox={toolbox}
       selection={state.selection}
@@ -117,8 +147,12 @@ function NoteEditor({ note, exportOnOpen }: { note: Note; exportOnOpen: boolean 
       <HeaderActions
         left={[{ kind: 'icon', key: 'close', label: '關閉', icon: icons.close, onPress: () => void editor.close() }]}
         right={[
-          { kind: 'icon', key: 'undo', label: '復原', icon: icons.undo, disabled: busy || !state.canUndo, onPress: editor.undo },
-          { kind: 'icon', key: 'redo', label: '重做', icon: icons.redo, disabled: busy || !state.canRedo, onPress: editor.redo },
+          ...(readOnly
+            ? []
+            : [
+                { kind: 'icon', key: 'undo', label: '復原', icon: icons.undo, disabled: busy || !state.canUndo, onPress: editor.undo } as const,
+                { kind: 'icon', key: 'redo', label: '重做', icon: icons.redo, disabled: busy || !state.canRedo, onPress: editor.redo } as const,
+              ]),
           {
             kind: 'menu',
             key: 'share',
@@ -187,5 +221,7 @@ const styles = StyleSheet.create({
   hintText: { fontSize: 15, borderRadius: 16, overflow: 'hidden', paddingHorizontal: 16, paddingVertical: 10, textAlign: 'center' },
   cover: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   status: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, paddingHorizontal: 20, paddingVertical: 16, maxWidth: '86%' },
+  readOnly: { minHeight: 44, paddingTop: 12, paddingHorizontal: 16, alignItems: 'center' },
+  readOnlyText: { fontSize: 15, textAlign: 'center' },
   statusText: { fontSize: 16, flexShrink: 1, fontVariant: ['tabular-nums'] },
 });
