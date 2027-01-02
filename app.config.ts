@@ -73,6 +73,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     'expo-router',
     './plugins/with-android-debug-identity',
+    './plugins/with-android-optional-camera',
     './plugins/with-ios-pod-deployment-target',
     [
       'expo-splash-screen',
