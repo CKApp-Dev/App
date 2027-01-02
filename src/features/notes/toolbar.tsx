@@ -2,15 +2,20 @@
 // of a tablet) the settings of the one in hand, or what can be done with the
 // selection. React Native views, as the page under them is.
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 
-import { Symbol } from '@/components/symbol';
+import { PlatformSymbol } from '@/components/symbol';
 import type { Toolbox } from '@/store/notes';
 import { usePalette, type Palette } from '@/theme/palette';
 
+import { figureName } from './engine/figures';
+import { FIGURES } from './engine/figure-catalog';
 import type { EngineState, SelectionAction, ToolId } from './engine/protocol';
 import { TONE_COLORS } from './engine/paper';
+import { figurePictureJob, figurePictureKey } from './figure-picture';
+import type { Tone } from './model';
+import { Pictures, usePicture } from './picture-grid';
 import {
   ERASER_SIZES,
   HIGHLIGHTER_COLORS,
@@ -30,17 +35,23 @@ interface ToolbarProps {
   selection: EngineState['selection'];
   /** What 'ink' looks like on this note's paper. */
   ink: string;
+  /** The colour of its paper. */
+  tone: Tone;
   /** Under the header, as on a tablet, instead of at the bottom. */
   top: boolean;
   bottomInset: number;
   onChange: (changes: Partial<Toolbox>) => void;
   onSelection: (action: SelectionAction) => void;
   onPhoto: () => void;
+  /** Whether the box of every 圖形 is open. */
+  figuresOpen: boolean;
+  /** Opens it, or closes it. */
+  onFigures: () => void;
   onFinger: (writes: boolean) => void;
   onHide: () => void;
 }
 
-export function NoteToolbar({ toolbox, selection, ink, top, bottomInset, onChange, onSelection, onPhoto, onFinger, onHide }: ToolbarProps) {
+export function NoteToolbar({ toolbox, selection, ink, tone, top, bottomInset, figuresOpen, onChange, onSelection, onPhoto, onFigures, onFinger, onHide }: ToolbarProps) {
   const palette = usePalette();
   const finger = !toolbox.stylusOnly;
   const settings = (
@@ -54,7 +65,7 @@ export function NoteToolbar({ toolbox, selection, ink, top, bottomInset, onChang
         {selection ? (
           <SelectionActions selection={selection} ink={ink} onSelection={onSelection} palette={palette} />
         ) : (
-          <ToolSettings toolbox={toolbox} ink={ink} onChange={onChange} palette={palette} />
+          <ToolSettings toolbox={toolbox} ink={ink} tone={tone} arrow={top === figuresOpen ? 'up' : 'down'} figuresOpen={figuresOpen} onChange={onChange} onFigures={onFigures} palette={palette} />
         )}
       </ScrollView>
       <Divider palette={palette} />
@@ -72,11 +83,12 @@ export function NoteToolbar({ toolbox, selection, ink, top, bottomInset, onChang
           android={tool.android}
           selected={toolbox.tool === tool.id}
           palette={palette}
-          onPress={() => onChange({ tool: tool.id })}
+          // 圖形 again, with it in hand, opens the box too.
+          onPress={() => (tool.id === 'shape' && toolbox.tool === 'shape' ? onFigures() : onChange({ tool: tool.id }))}
         />
       ))}
       <IconButton label="加入照片" caption="照片" ios="photo.badge.plus" android="add_photo_alternate" palette={palette} onPress={onPhoto} />
-      <Divider palette={palette} />
+      <View style={[styles.toolsDivider, { backgroundColor: palette.separator }]} />
       <FingerSwitch on={finger} palette={palette} onPress={() => onFinger(!finger)} />
     </View>
   );
@@ -89,6 +101,7 @@ export function NoteToolbar({ toolbox, selection, ink, top, bottomInset, onChang
       ]}>
       {top ? tools : settings}
       {top ? settings : tools}
+      {toolbox.tool === 'shape' ? <Pictures jobs={toolbox.recentFigures.map((id) => figurePictureJob(id, tone, 'button'))} /> : null}
     </View>
   );
 }
@@ -109,16 +122,21 @@ export function ShowToolbar({ tool, style, onPress }: { tool: ToolId; style: Sty
         style,
         pressed ? styles.pressed : null,
       ]}>
-      <Symbol ios={ios} android={android} size={22} color={palette.tint} />
+      <PlatformSymbol ios={ios} android={android} size={22} color={palette.tint} />
       <Text maxFontSizeMultiplier={1.3} style={[styles.showText, { color: palette.tint }]}>工具</Text>
     </Pressable>
   );
 }
 
-function ToolSettings({ toolbox, ink, onChange, palette }: {
+function ToolSettings({ toolbox, ink, tone, arrow, figuresOpen, onChange, onFigures, palette }: {
   toolbox: Toolbox;
   ink: string;
+  tone: Tone;
+  /** Which way the box of every 圖形 goes next. */
+  arrow: 'up' | 'down';
+  figuresOpen: boolean;
   onChange: (changes: Partial<Toolbox>) => void;
+  onFigures: () => void;
   palette: Palette;
 }) {
   switch (toolbox.tool) {
@@ -193,6 +211,22 @@ function ToolSettings({ toolbox, ink, onChange, palette }: {
         </>
       );
     }
+    case 'shape': {
+      const { shape } = toolbox;
+      const set = (changes: Partial<Toolbox['shape']>) => onChange({ shape: { ...shape, ...changes } });
+      return (
+        <>
+          <Chip label="全部圖形" text="全部" ios="square.grid.2x2" android="grid_view" arrow={arrow} expanded={figuresOpen} palette={palette} onPress={onFigures} />
+          {toolbox.recentFigures.map((id) => (
+            <Chip key={id} label={figureName(id)} text={FIGURES[id].label} picture={figurePictureKey(id, tone, 'button')} selected={shape.figure === id} palette={palette} onPress={() => set({ figure: id })} />
+          ))}
+          <Divider palette={palette} />
+          <Sizes sizes={PEN_WIDTHS} value={shape.width} scale={2.2} palette={palette} onPick={(width) => set({ width })} />
+          <Divider palette={palette} />
+          <Colors colors={INK_COLORS} value={shape.color} ink={ink} palette={palette} onPick={(color) => set({ color })} />
+        </>
+      );
+    }
     case 'select':
       // Greyed until something is selected, so the row does not jump.
       return <SelectionActions selection={null} ink={ink} palette={palette} />;
@@ -244,7 +278,7 @@ function IconButton({ label, caption, ios, android, selected, palette, onPress }
         selected ? { backgroundColor: palette.tintContainer } : null,
         pressed ? styles.pressed : null,
       ]}>
-      <Symbol ios={ios} android={android} size={24} color={color} />
+      <PlatformSymbol ios={ios} android={android} size={24} color={color} />
       <Caption text={caption} color={color} />
     </Pressable>
   );
@@ -264,7 +298,7 @@ function FingerSwitch({ on, palette, onPress }: { on: boolean; palette: Palette;
       accessibilityState={{ checked: on }}
       onPress={onPress}
       style={({ pressed }) => [styles.icon, pressed ? styles.pressed : null]}>
-      <Symbol ios={on ? 'hand.draw.fill' : 'hand.raised.slash'} android={on ? 'touch_app' : 'do_not_touch'} size={24} color={on ? palette.tint : palette.textSecondary} />
+      <PlatformSymbol ios={on ? 'hand.draw.fill' : 'hand.raised.slash'} android={on ? 'touch_app' : 'do_not_touch'} size={24} color={on ? palette.tint : palette.textSecondary} />
       <Caption text="手指" color={on ? palette.tint : palette.textSecondary} />
     </Pressable>
   );
@@ -299,9 +333,53 @@ function Choice({ label, ios, android, size = 24, selected, danger, disabled, pa
         disabled ? styles.disabled : null,
         pressed ? styles.pressed : null,
       ]}>
-      <Symbol ios={ios} android={android} size={size} color={color} />
+      <PlatformSymbol ios={ios} android={android} size={size} color={color} />
     </Pressable>
   );
+}
+
+/** A choice in words, with a symbol or a picture of it. */
+function Chip({ label, text, ios, android, picture, arrow, expanded, selected, palette, onPress }: {
+  label: string;
+  text: string;
+  ios?: SFSymbol;
+  android?: AndroidSymbol;
+  /** The key of a picture of it, in place of a symbol. */
+  picture?: string;
+  /** It opens a box, in this direction. */
+  arrow?: 'up' | 'down';
+  expanded?: boolean;
+  /** Left out for an action rather than a setting. */
+  selected?: boolean;
+  palette: Palette;
+  onPress: () => void;
+}) {
+  const color = selected ? palette.onTintContainer : ios ? palette.tint : palette.text;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected, expanded }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.choice,
+        styles.chip,
+        { borderColor: selected ? palette.tint : 'transparent' },
+        selected ? { backgroundColor: palette.tintContainer } : null,
+        pressed ? styles.pressed : null,
+      ]}>
+      {ios && android ? <PlatformSymbol ios={ios} android={android} size={22} color={color} /> : null}
+      {picture ? <ChipPicture name={picture} /> : null}
+      <Text maxFontSizeMultiplier={1.3} style={[styles.chipText, { color }]}>{text}</Text>
+      {arrow ? <PlatformSymbol ios={`chevron.${arrow}`} android={arrow === 'up' ? 'keyboard_arrow_up' : 'keyboard_arrow_down'} size={14} color={color} /> : null}
+    </Pressable>
+  );
+}
+
+/** Its room is kept while it is drawn, so the row does not move. */
+function ChipPicture({ name }: { name: string }) {
+  const picture = usePicture(name);
+  return <View style={styles.chipPicture}>{picture ? <Image source={{ uri: picture }} style={StyleSheet.absoluteFill} accessible={false} /> : null}</View>;
 }
 
 function Sizes({ sizes, value, scale, palette, onPick }: {
@@ -362,7 +440,9 @@ const styles = StyleSheet.create({
   bar: { alignItems: 'center' },
   top: { borderBottomWidth: StyleSheet.hairlineWidth },
   bottom: { borderTopWidth: StyleSheet.hairlineWidth },
-  tools: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', maxWidth: 520, paddingHorizontal: 8, paddingVertical: 4 },
+  tools: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', maxWidth: 520, paddingVertical: 4 },
+  // Takes no width, and there is no padding: nine tools need all of 360 pt to be 40 wide.
+  toolsDivider: { width: 1, height: 24, marginHorizontal: -0.5, alignSelf: 'center' },
   icon: { width: 46, minHeight: 50, paddingVertical: 4, gap: 2, flexShrink: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   caption: { fontSize: 11, lineHeight: 14 },
   settingsRow: { flexDirection: 'row', alignItems: 'center', width: '100%', paddingRight: 8 },
@@ -374,6 +454,9 @@ const styles = StyleSheet.create({
   swatch: { width: 40, height: 44, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   color: { width: 26, height: 26, borderRadius: 13, borderWidth: StyleSheet.hairlineWidth },
   choice: { width: 44, height: 44, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  chip: { width: undefined, minWidth: 44, flexDirection: 'row', gap: 4, paddingHorizontal: 8 },
+  chipPicture: { width: 30, height: 30, borderRadius: 5, overflow: 'hidden' },
+  chipText: { fontSize: 15 },
   divider: { width: 1, height: 24, marginHorizontal: 6, alignSelf: 'center' },
   disabled: { opacity: 0.4 },
   pressed: { opacity: 0.6 },

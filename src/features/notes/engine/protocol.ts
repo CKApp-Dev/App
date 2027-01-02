@@ -2,8 +2,9 @@
 // the note (session.ts) and the canvas draws and edits it: pages and images
 // are asked for as they come into view, and each edit comes back as a patch.
 import type { CoverStyle, InkColor, ItemPatch, NoteItem, NotePage, StrokeTool, Tone } from '../model';
+import type { FigureId } from './figure-catalog';
 
-export type ToolId = 'pen' | 'highlighter' | 'eraser' | 'select' | 'text' | 'tape';
+export type ToolId = 'pen' | 'highlighter' | 'eraser' | 'select' | 'text' | 'tape' | 'shape';
 
 /** The tool in hand with its settings. */
 export type ActiveTool =
@@ -13,7 +14,8 @@ export type ActiveTool =
   | { id: 'eraser'; whole: boolean; radius: number }
   | { id: 'select' }
   | { id: 'text'; color: InkColor; size: number }
-  | { id: 'tape'; color: InkColor; width: number };
+  | { id: 'tape'; color: InkColor; width: number }
+  | { id: 'shape'; figure: FigureId; color: InkColor; width: number };
 
 export interface EngineTheme {
   /** Behind the pages. */
@@ -57,7 +59,7 @@ export type ToEngine =
    * without it `page`, which need not be one of the note's. `print` over 1
    * prints the paper heavier.
    */
-  | { type: 'cover'; key: string; page: NotePage; tone: Tone; items: NoteItem[]; print?: number; front?: CoverFront };
+  | { type: 'cover'; key: string; page: NotePage; tone: Tone; items: NoteItem[]; print?: number; front?: CoverFront; scale?: number };
 
 export interface EngineState {
   canUndo: boolean;

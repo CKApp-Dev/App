@@ -1,7 +1,7 @@
 import { describe, expect, test } from '@jest/globals';
 
 import type { ImageItem, ShapeItem, StrokeItem } from '../model';
-import { eraseLine, hit, itemRect, lassoed, pointsRect, recognizeShape, simplify, snapLine, touchesLine, transformItem, type InkItem } from './geometry';
+import { eraseLine, hit, itemRect, lassoed, morph, pointsRect, recognizeShape, simplify, snapLine, touchesLine, transformItem, type InkItem } from './geometry';
 
 let made = 0;
 const id = () => `new${(made += 1)}`;
@@ -107,6 +107,57 @@ describe('停筆成形', () => {
   test('a triangle keeps three corners', () => {
     expect(recognizeShape(drawn([[100, 20], [200, 180], [20, 170], [98, 22]]))).toMatchObject({ kind: 'polygon', closed: true });
     expect(recognizeShape(drawn([[100, 20], [200, 180], [20, 170], [98, 22]]))!.pts).toHaveLength(6);
+  });
+
+  test('a slanted ellipse stays slanted', () => {
+    const turned = (pts: number[], by: number) =>
+      pts.map((_, i) => (i % 2 ? pts[i - 1] * Math.sin(by) + pts[i] * Math.cos(by) : pts[i] * Math.cos(by) - pts[i + 1] * Math.sin(by)));
+    const found = recognizeShape(turned(arc(0, 0, 120, 50), 0.6))!;
+    expect(found.kind).toBe('ellipse');
+    const box = pointsRect(turned(found.pts, -0.6));
+    expect(Math.abs(box.w - 240)).toBeLessThan(8);
+    expect(Math.abs(box.h - 100)).toBeLessThan(8);
+  });
+
+  test('corners are where the sides meet, not where a quick hand rounded them off', () => {
+    const rounded = [[70, 50], [230, 50], [245, 55], [250, 70], [250, 130], [245, 145], [230, 150], [70, 150], [55, 145], [50, 130], [50, 70], [55, 55], [70, 50]];
+    const { x, y, w, h } = pointsRect(recognizeShape(drawn(rounded as [number, number][], 8, 0.5))!.pts);
+    for (const [is, meant] of [[x, 50], [y, 50], [w, 200], [h, 100]]) expect(Math.abs(is - meant)).toBeLessThan(3);
+  });
+
+  test('an end that ran past the start, or stopped short of it, changes nothing', () => {
+    const corners: [number, number][] = [[100, 20], [200, 180], [0, 180]];
+    for (const end of [[114, -2], [90, 36]] as [number, number][]) {
+      const { pts } = recognizeShape(drawn([...corners, end], 16))!;
+      expect(pts).toHaveLength(6);
+      expect(Math.hypot(pts[0] - 100, pts[1] - 20)).toBeLessThan(8);
+      expect(pts[3]).toBe(pts[5]);
+    }
+  });
+
+  test('a regular pentagon and hexagon keep their corners', () => {
+    for (const n of [5, 6]) {
+      const at = (i: number): [number, number] => [200 + 90 * Math.sin((i * 2 * Math.PI) / n), 200 - 90 * Math.cos((i * 2 * Math.PI) / n)];
+      expect(recognizeShape(drawn(Array.from({ length: n + 1 }, (_, i) => at(i))))!.pts).toHaveLength(2 * n);
+    }
+  });
+
+  test('a heart is not a polygon', () => {
+    const heart = Array.from({ length: 80 }, (_, i) => {
+      const t = (i / 79) * 2 * Math.PI;
+      return [48 * Math.sin(t) ** 3, -39 * Math.cos(t) + 15 * Math.cos(2 * t) + 6 * Math.cos(3 * t) + 3 * Math.cos(4 * t)];
+    }).flat();
+    expect(recognizeShape(heart)).toBeNull();
+  });
+
+  test('settling goes from the drawn line to the shape, ending closed', () => {
+    const line = drawn([[100, 20], [200, 180], [20, 170], [98, 22]]);
+    const found = recognizeShape(line)!;
+    expect(morph(line, found, 0).slice(0, 2)).toEqual(line.slice(0, 2));
+    const end = morph(line, found, 1);
+    expect(Math.hypot(end[0] - end[end.length - 2], end[1] - end[end.length - 1])).toBeLessThan(0.01);
+    const [a, b] = [pointsRect(end), pointsRect(found.pts)];
+    expect(Math.abs(a.w - b.w) + Math.abs(a.h - b.h)).toBeLessThan(8);
   });
 
   test('writing and scribbles are left alone', () => {

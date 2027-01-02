@@ -31,6 +31,7 @@ There are five fixed tabs:
 Campus → 工具 → 筆記: handwritten class notes, with a stylus or a finger.
 
 - Fountain pen (pressure), ballpoint, highlighter, erasers, lasso, typed text, and photos; hold still at the end of a stroke to straighten a line, circle, or polygon.
+- Shapes: drag to draw over 780 exact figures, sorted by subject (including the elective physics, chemistry, biology and earth science courses), with search and a large preview: 30-60-90 triangles, sin, cos, tan and other functions, circuits and lenses, double-slit interference, d orbitals, lab equipment from beakers to a distillation set-up, cells and human organs, weather fronts, timelines, braces, Venn diagrams, and more.
 - Study tape: cover an answer, tap to reveal it.
 - Lined, grid, dotted, blank, Cornell, mistake-log, vocabulary, and Chinese composition paper (laid out as the GSAT writing test's answer sheet, 38 columns of 22 characters), in white, cream, or dark.
 - Import a teacher's PDF handout and write on it; export a note as a PDF to share.
@@ -38,6 +39,7 @@ Campus → 工具 → 筆記: handwritten class notes, with a stylus or a finger
 
 - Each note is filed under a subject: one of the timetable's, or any name the student types. Lists show each note's cover: its first page, a design with its name, or a photo. Papers are chosen from previews.
 - Tools have captions and explain themselves on first use, and 使用教學 lists every function and where it is.
+- Double-tapping an Apple Pencil that supports it switches to the eraser, and again switches back, unless double-tap is off in the iPad's settings.
 - The toolbar can be hidden for a larger page and brought back with a button.
 - A switch in the toolbar sets whether a finger writes or only scrolls.
 - Share a note with a 6-character code; the classmate gets their own copy. A code works for 30 days, and only students verified by their school email (the account 建中卷王 and 約開會 use) can share or open one.

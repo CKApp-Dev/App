@@ -15,8 +15,11 @@ interface SymbolProps {
  * A platform-native icon for React Native views: an SF Symbol on iOS and a
  * Material Symbol on Android. Inside @expo/ui trees, use that tree's own
  * Image (SwiftUI) or Icon (Compose) instead.
+ *
+ * Not named `Symbol`: that would hide the global one, which the code React
+ * Compiler generates calls in every component.
  */
-export function Symbol({ ios, android, size = 24, color, style }: SymbolProps) {
+export function PlatformSymbol({ ios, android, size = 24, color, style }: SymbolProps) {
   return (
     <SymbolView
       name={{ ios, android }}

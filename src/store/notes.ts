@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import type { FigureId } from '@/features/notes/engine/figure-catalog';
 import type { ToolId } from '@/features/notes/engine/protocol';
 import { MAX_TITLE, newId, newPage, type InkColor, type Note, type NoteOrigin, type NotePage, type NoteShare, type PaperId, type PublishedNote, type Tone } from '@/features/notes/model';
 import { persistStorage } from '@/lib/storage';
@@ -13,6 +14,9 @@ export interface Toolbox {
   eraser: { whole: boolean; radius: number };
   text: { color: InkColor; size: number };
   tape: { color: InkColor; width: number };
+  shape: { figure: FigureId; color: InkColor; width: number };
+  /** The figures in the toolbar; the rest are in the box it opens. */
+  recentFigures: FigureId[];
   /**
    * Whether only a stylus writes and a finger scrolls; null until the user
    * chooses, or until the first stylus touch, which turns it on.
@@ -74,6 +78,8 @@ const DEFAULT_TOOLBOX: Toolbox = {
   eraser: { whole: true, radius: 12 },
   text: { color: 'ink', size: 26 },
   tape: { color: '#F2A65A', width: 30 },
+  shape: { figure: '30-60-90', color: 'ink', width: 3 },
+  recentFigures: ['30-60-90', '45-45-90', 'axes', 'arrow', 'benzene', 'brace'],
   stylusOnly: null,
 };
 

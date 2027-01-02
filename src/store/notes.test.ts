@@ -63,7 +63,7 @@ test('a tool setting added later starts at its default', () => {
 });
 
 test('every default is one of the choices in the toolbar', () => {
-  const { pen, highlighter, eraser, text, tape } = launch().getState().toolbox;
+  const { pen, highlighter, eraser, text, tape, shape, recentFigures } = launch().getState().toolbox;
   const has = (choices: readonly { value: unknown }[], value: unknown) => expect(choices.map((choice) => choice.value)).toContain(value);
   has(PEN_WIDTHS, pen.width);
   has(INK_COLORS, pen.color);
@@ -74,6 +74,9 @@ test('every default is one of the choices in the toolbar', () => {
   has(INK_COLORS, text.color);
   has(TAPE_WIDTHS, tape.width);
   has(TAPE_COLORS, tape.color);
+  expect(recentFigures).toContain(shape.figure);
+  has(PEN_WIDTHS, shape.width);
+  has(INK_COLORS, shape.color);
 });
 
 test('folders are kept, and their notes follow a new name or go to 其他', () => {

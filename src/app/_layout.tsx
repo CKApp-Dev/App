@@ -63,6 +63,7 @@ export default function RootLayout() {
           <Stack.Screen name="note-editor" options={{ presentation: 'modal', title: '新筆記' }} />
           <Stack.Screen name="note-import" options={{ presentation: 'modal', title: '匯入 PDF', gestureEnabled: false }} />
           <Stack.Screen name="note-paper" options={{ presentation: 'modal', title: '這一頁的紙張' }} />
+          <Stack.Screen name="note-figure" options={{ presentation: 'modal', title: '圖形' }} />
           <Stack.Screen name="note-cover" options={{ presentation: 'modal', title: '封面' }} />
           <Stack.Screen name="note-folder" options={{ presentation: 'modal', title: '新增科目' }} />
           <Stack.Screen name="note-guide" options={{ presentation: 'modal', title: '使用教學' }} />

@@ -2,6 +2,7 @@
 import { getStroke } from 'perfect-freehand';
 
 import type { ImageItem, InkColor, NoteItem, ShapeItem, StrokeItem, TapeItem, TextItem, Tone } from '../model';
+import { inflate, itemRect, type Rect } from './geometry';
 import { TONE_COLORS } from './paper';
 
 type Context = CanvasRenderingContext2D;
@@ -62,6 +63,12 @@ function fountainPath(item: Pick<StrokeItem, 'pts' | 'pressures' | 'width'>): Pa
   return smoothPath(outline.flat(), true);
 }
 
+/** What an item's ink covers: a fountain pen pressed hard is wider than its line width. */
+export function paintedRect(item: NoteItem): Rect {
+  const rect = itemRect(item);
+  return item.type === 'stroke' && item.tool === 'fountain' ? inflate(rect, item.width) : rect;
+}
+
 const paths = new WeakMap<NoteItem, Path2D>();
 
 function inkPath(item: StrokeItem | ShapeItem): Path2D {
@@ -90,7 +97,10 @@ function drawInk(ctx: Context, item: StrokeItem | ShapeItem, tone: Tone) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   if (item.tool !== 'highlighter') {
+    const dashed = item.type === 'shape' && item.dashed;
+    if (dashed) ctx.setLineDash([4 + item.width, 4 + 2.5 * item.width]);
     ctx.stroke(path);
+    if (dashed) ctx.setLineDash([]);
     return;
   }
   ctx.save();

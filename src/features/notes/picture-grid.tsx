@@ -14,6 +14,9 @@ import { PICTURE_GRID, pictureGrid } from './picture-grid-size';
 /** Data URIs by job key; kept while the app runs, as drawing them takes a moment. */
 const usePictures = create<{ pictures: Record<string, string> }>(() => ({ pictures: {} }));
 
+/** One picture, once a Pictures has drawn it. */
+export const usePicture = (key: string): string | undefined => usePictures((state) => state.pictures[key]);
+
 /** Draws the jobs not drawn yet. Goes after the screen's list, beside its PictureGrid. */
 export function Pictures({ jobs }: { jobs: readonly CoverJob[] }) {
   const pictures = usePictures((state) => state.pictures);

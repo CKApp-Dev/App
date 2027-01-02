@@ -111,6 +111,7 @@ export const icons = {
   lasso: Icon.select({ ios: 'lasso', android: import('@expo/material-symbols/lasso_select.xml') }),
   typing: Icon.select({ ios: 'textformat', android: import('@expo/material-symbols/text_fields.xml') }),
   tape: Icon.select({ ios: 'bandage', android: import('@expo/material-symbols/healing.xml') }),
+  shapes: Icon.select({ ios: 'square.on.circle', android: import('@expo/material-symbols/category.xml') }),
   finger: Icon.select({ ios: 'hand.draw', android: import('@expo/material-symbols/touch_app.xml') }),
   hideTools: Icon.select({ ios: 'chevron.down', android: import('@expo/material-symbols/keyboard_arrow_down.xml') }),
   save: Icon.select({ ios: 'square.and.arrow.down', android: import('@expo/material-symbols/download.xml') }),

@@ -2,7 +2,7 @@
 // (engine/), the header and the tools are native. Layout per
 // docs/design/native-ui.md, "筆記 (Notes)".
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,9 +13,12 @@ import { useNotesStore } from '@/store/notes';
 import { usePalette } from '@/theme/palette';
 import { EmptyState, ListScreen, Section } from '@/ui';
 
+import { closeFigureBox, toggleFigureBox, useFigureBox } from './choose-figure';
 import { TONE_COLORS } from './engine/paper';
 import type { FromEngine, ToEngine } from './engine/protocol';
+import { FigureBox } from './figure-box';
 import type { Note } from './model';
+import { PencilArea } from './pencil-area';
 import { openVerify, useStartSession } from './student-gate';
 import { NoteToolbar, ShowToolbar } from './toolbar';
 import { useNoteEditor } from './use-note-editor';
@@ -84,7 +87,11 @@ function NoteEditor({ note, readOnly, exportOnOpen }: { note: Note; readOnly: bo
   // Every note opens with its tools: someone new would not know to look for them.
   const [toolsHidden, setToolsHidden] = useState(false);
 
+  const figuresOpen = useFigureBox((state) => state.open);
+  useEffect(() => closeFigureBox, []);
+
   function hideTools() {
+    closeFigureBox();
     setToolsHidden(true);
     editor.say(`工具列收起來了，${top ? '右上角' : '右下角'}的「工具」可以再打開`);
   }
@@ -139,11 +146,17 @@ function NoteEditor({ note, readOnly, exportOnOpen }: { note: Note; readOnly: bo
       toolbox={toolbox}
       selection={state.selection}
       ink={TONE_COLORS[note.tone].ink}
+      tone={note.tone}
       top={top}
       bottomInset={top ? 0 : insets.bottom}
-      onChange={editor.changeTool}
+      figuresOpen={figuresOpen}
+      onChange={(changes) => {
+        closeFigureBox();
+        editor.changeTool(changes);
+      }}
       onSelection={editor.act}
       onPhoto={editor.choosePhoto}
+      onFigures={toggleFigureBox}
       onFinger={editor.setFinger}
       onHide={hideTools}
     />
@@ -177,7 +190,7 @@ function NoteEditor({ note, readOnly, exportOnOpen }: { note: Note; readOnly: bo
       />
       <View style={[styles.screen, { backgroundColor: palette.background }]}>
         {top ? toolbar : null}
-        <View style={styles.pages}>
+        <PencilArea style={styles.pages} onPencilTap={editor.pencilTap}>
           <WebPage<ToEngine, FromEngine> ref={canvas} page={EDITOR_PAGE} onMessage={editor.onMessage} onError={() => setFailed(true)} />
           {editor.ready ? (
             <View pointerEvents="none" style={[styles.counter, toolsHidden && top ? styles.counterAside : null, { backgroundColor: palette.surface }]}>
@@ -206,6 +219,7 @@ function NoteEditor({ note, readOnly, exportOnOpen }: { note: Note; readOnly: bo
               onPress={() => setToolsHidden(false)}
             />
           ) : null}
+          {figuresOpen && toolbox.tool === 'shape' && !readOnly && !busy && !failed ? <FigureBox tone={note.tone} top={top} /> : null}
           {busy || failed ? (
             <View style={styles.cover}>
               <View style={[styles.status, { backgroundColor: palette.surface }]}>
@@ -220,7 +234,7 @@ function NoteEditor({ note, readOnly, exportOnOpen }: { note: Note; readOnly: bo
               </View>
             </View>
           ) : null}
-        </View>
+        </PencilArea>
         {top ? null : toolbar}
       </View>
     </>

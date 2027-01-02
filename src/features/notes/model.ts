@@ -62,6 +62,9 @@ export interface ShapeItem extends ItemBase {
   closed: boolean;
   /** Drawn as a curve through the points (ellipses) instead of with corners. */
   smooth: boolean;
+  dashed?: boolean;
+  /** Shared by the lines of one 圖形, which are selected, moved and erased together. */
+  group?: string;
 }
 
 /** 遮字膠帶: a strip over an answer; tapping it shows what is under it. */

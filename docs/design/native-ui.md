@@ -523,14 +523,14 @@ pages and reports edits.
   header 關閉, 復原, 重做, a 分享 menu (匯出 PDF, 分享給同學) and a 更多 menu
   (加一頁, this page's actions and paper, tapes, 名稱與科目, 封面, 使用教學). Pages scroll vertically with a page
   counter; 加一頁 is also a + button under the last page.
-- Tools (`toolbar.tsx`): 筆, 螢光筆, 橡皮擦, 選取, 打字, 遮字膠帶, 加入照片 and, after a
+- Tools (`toolbar.tsx`): 筆, 螢光筆, 橡皮擦, 選取, 打字, 遮字膠帶, 圖形, 加入照片 and, after a
   divider, the 用手指寫字 switch, with a
   second row for the settings of the tool in hand or the actions on a selection.
   At the bottom on phones; under the header from 700 pt wide. The row
   scrolls sideways when it does not fit; the pen's sizes and colours come before
   its kind, so they are on screen on a small phone. The tools
   are icons with a caption of one or two characters; their settings are icons,
-  dots and colours only, with the words as accessibility labels. The first time
+  dots and colours only, with the words as accessibility labels, but for 圖形, which are named. The first time
   a tool is in hand, a line over the page says what it is for (`tools.ts`), and
   changing the kind of pen or eraser names it. A chevron at the end of the
   settings row hides both rows for a larger page, and a 工具 button with the tool
@@ -540,9 +540,28 @@ pages and reports edits.
 - A stylus always writes. The first time one is used, fingers scroll instead of
   drawing (用手指寫字 turns that back on; its icon is tinted when on and crossed out when
   off, and a line over the page says what a finger now does). Two fingers always scroll and zoom.
+- A double-tap on an Apple Pencil (`modules/pencil-tap`, iOS only) switches to
+  橡皮擦, and again back to the tool before it, with a light haptic. It does
+  nothing when iPadOS Settings has double-tap off or running a shortcut.
 - Holding still at the end of a stroke straightens a line, ellipse or polygon,
   with a light haptic. Tape covers an answer; a tap lifts it, and lifting is not
   an edit.
+- 圖形 draws an exact figure by dragging, and a tap places one of a common size.
+  The toolbar has the last six used, each with a small picture; 全部, or 圖形
+  again, opens a large box over the page (`figure-box.tsx`; down from the toolbar
+  on tablets, up from it on phones) with all of them as pictures, three to a line
+  with their names under them, one school subject at a time so that only its
+  pictures are drawn, and a search box over every subject, which also knows other
+  names students use, such as 單狹縫干涉 (`ALSO` in `engine/figures.ts`). Holding
+  a picture, or its 放大看 action in VoiceOver, shows it large (`/note-figure`,
+  modal) with 畫這個圖形. The figures are in `engine/figure-catalog.ts`, their
+  lines in `engine/figures-by-subject`. Biology is drawn as in a textbook, with
+  finer lines (`weight`), not as icons. Letters in a figure, such as an ammeter's
+  A, are lines too. A right triangle
+  has its right angle where the drag began, so the direction sets which way it
+  faces; braces, curves and others without symmetry are mirrored likewise.
+  Arrows, the number line, the timeline and the parts of a circuit run from end
+  to end at any angle. The lines of a figure are selected, moved and erased as one.
 - Every ink colour is at least 3:1 on all three papers (tested). Black ink turns
   white on dark paper; a dark note is exported on white paper.
 - 分享給同學 (`/note-share`, modal) has a switch, 公開給所有建中學生, and the

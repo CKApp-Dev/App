@@ -4,7 +4,9 @@
 // assets/notes/editor.html; run that after changing anything it imports.
 import { diffItems, isAnswerSheet, isSheetBack, newId, type ImageItem, type NoteItem, type NotePage, type ShapeItem, type StrokeItem, type TapeItem, type TextItem, type Tone } from '../model';
 import { COVER_HEIGHT, COVER_WIDTH, drawCoverDesign, drawCoverPhoto } from './cover';
-import { drawItem, drawTape, LINE_HEIGHT, multiplies, resolveColor, textHeight } from './draw';
+import { drawItem, drawTape, LINE_HEIGHT, multiplies, paintedRect, resolveColor, textHeight } from './draw';
+import type { Outline } from './figure-lines';
+import { figureOutlines, inkedLine, outlinesRect, tappedFigure } from './figures';
 import {
   contains,
   eraseLine,
@@ -13,6 +15,7 @@ import {
   intersects,
   itemRect,
   lassoed,
+  morph,
   recognizeShape,
   round1,
   snapLine,
@@ -21,6 +24,7 @@ import {
   union,
   type Rect,
 } from './geometry';
+import { decimalsAt, extendInk, inkPoints, startInk, type InkSample, type InkTrace } from './ink';
 import { drawPaper, TONE_COLORS } from './paper';
 import { buildPdf, type PdfPage } from './pdf';
 import type { ActiveTool, EngineState, EngineTheme, FromEngine, SelectionAction, ToEngine } from './protocol';
@@ -47,6 +51,8 @@ const TAP_SLOP = 7;
 /** Holding the pen still this long straightens the line. */
 const HOLD_MS = 480;
 const HOLD_SLOP = 4;
+/** How long a hand-drawn line takes to settle into its shape. */
+const MORPH_MS = 180;
 const HANDLE = 11;
 
 function post(message: FromEngine) {
@@ -254,7 +260,51 @@ function invalidate(id: string, rect?: Rect) {
   const page = placeOf(id)?.page;
   const bitmap = bitmaps.get(id);
   if (page && bitmap) bitmap.dirty = union(bitmap.dirty, rect ? inflate(rect, 2) : { x: 0, y: 0, w: page.w, h: page.h });
-  schedule();
+  if (rect) scheduleRect(id, rect);
+  else schedule();
+}
+
+/** Draws items added on top of a page over what is there, on its bitmap and on screen: nothing under them is drawn again. */
+function stamp(id: string, items: readonly NoteItem[], rect: Rect) {
+  const bitmap = bitmaps.get(id);
+  if (bitmap?.dirty) {
+    invalidate(id, rect);
+    return;
+  }
+  if (bitmap) {
+    const ctx = bitmap.canvas.getContext('2d', { alpha: false })!;
+    ctx.save();
+    ctx.setTransform(bitmap.scale, 0, 0, bitmap.scale, 0, 0);
+    for (const item of items) if (item.type !== 'tape' && !lifted.has(item.id)) drawItem(ctx, item, tone, imageFor, false);
+    ctx.restore();
+  }
+  // Tapes lie over everything, so under one the order matters.
+  if (items.some((item) => lifted.has(item.id)) || contents.get(id)?.some((item) => item.type === 'tape')) scheduleRect(id, rect);
+  else {
+    stamps.push({ id, items, rect });
+    schedule(false);
+  }
+}
+
+/** Where a page's corner is on screen, on a whole device pixel. */
+function cornerOf({ x, y }: Placed) {
+  return { left: Math.round((view.x + x * view.scale) * dpr) / dpr, top: Math.round((view.y + y * view.scale) * dpr) / dpr };
+}
+
+function paintStamp({ id, items }: Stamp) {
+  const at = placeOf(id);
+  if (!at) return;
+  const ctx = baseCtx;
+  const { left, top } = cornerOf(at);
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.beginPath();
+  ctx.rect(left, top, at.page.w * view.scale, at.page.h * view.scale);
+  ctx.clip();
+  ctx.translate(left, top);
+  ctx.scale(view.scale, view.scale);
+  for (const item of items) drawItem(ctx, item, tone, imageFor, false);
+  ctx.restore();
 }
 
 /** Paper and everything on it but the tapes, whose state is not the page's. */
@@ -265,7 +315,7 @@ function drawPage(ctx: CanvasRenderingContext2D, page: NotePage, region: Rect, o
     if (image) ctx.drawImage(image, 0, 0, page.w, page.h);
   }
   for (const item of contents.get(page.id) ?? []) {
-    if (item.type !== 'tape' && !lifted.has(item.id) && intersects(itemRect(item), region)) drawItem(ctx, item, onTone, imageFor, false);
+    if (item.type !== 'tape' && !lifted.has(item.id) && intersects(paintedRect(item), region)) drawItem(ctx, item, onTone, imageFor, false);
   }
 }
 
@@ -273,6 +323,16 @@ function drawTapes(ctx: CanvasRenderingContext2D, page: NotePage) {
   for (const item of contents.get(page.id) ?? []) {
     if (item.type === 'tape' && !lifted.has(item.id)) drawTape(ctx, item, openTapes.has(item.id));
   }
+}
+
+/** Keeps drawing inside a box in device pixels, widened to whole ones so its edge does not show. */
+function clipWhole(ctx: CanvasRenderingContext2D, left: number, top: number, right: number, bottom: number) {
+  const x = Math.floor(left);
+  const y = Math.floor(top);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.beginPath();
+  ctx.rect(x, y, Math.ceil(right) - x, Math.ceil(bottom) - y);
+  ctx.clip();
 }
 
 /** `page`'s bitmap for the current zoom, brought up to date. */
@@ -291,31 +351,37 @@ function bitmapFor(page: NotePage, scale: number): HTMLCanvasElement {
     bitmap.dirty = null;
     const ctx = bitmap.canvas.getContext('2d', { alpha: false })!;
     ctx.save();
+    clipWhole(ctx, dirty.x * bitmap.scale, dirty.y * bitmap.scale, (dirty.x + dirty.w) * bitmap.scale, (dirty.y + dirty.h) * bitmap.scale);
     ctx.setTransform(bitmap.scale, 0, 0, bitmap.scale, 0, 0);
-    ctx.beginPath();
-    ctx.rect(dirty.x, dirty.y, dirty.w, dirty.h);
-    ctx.clip();
     drawPage(ctx, page, dirty, tone);
     ctx.restore();
   }
   return bitmap.canvas;
 }
 
-function paint() {
+/** Draws the pages on screen, or only the part of them in `part`, in document units. */
+function paint(part: Rect | null) {
   const ctx = baseCtx;
+  const from = toDoc(0, 0);
+  const visible: Rect = { ...from, w: width / view.scale, h: height / view.scale };
+  const region = part ?? visible;
+  ctx.save();
+  if (part) {
+    const left = view.x + part.x * view.scale;
+    const top = view.y + part.y * view.scale;
+    clipWhole(ctx, left * dpr, top * dpr, (left + part.w * view.scale) * dpr, (top + part.h * view.scale) * dpr);
+  }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = theme.background;
   ctx.fillRect(0, 0, width, height);
-  const from = toDoc(0, 0);
-  const visible: Rect = { ...from, w: width / view.scale, h: height / view.scale };
   const scale = view.scale * dpr;
   const shown = new Set<string>();
-  for (const { page, x, y } of placed) {
+  for (const at of placed) {
+    const { page, x, y } = at;
     if (!intersects({ x, y, w: page.w, h: page.h }, visible)) continue;
     shown.add(page.id);
     if (!contents.has(page.id)) void needPage(page.id);
-    const left = Math.round((view.x + x * view.scale) * dpr) / dpr;
-    const top = Math.round((view.y + y * view.scale) * dpr) / dpr;
+    const { left, top } = cornerOf(at);
     const w = page.w * view.scale;
     const h = page.h * view.scale;
     ctx.save();
@@ -332,7 +398,7 @@ function paint() {
       bitmaps.delete(page.id);
       ctx.translate(left, top);
       ctx.scale(view.scale, view.scale);
-      drawPage(ctx, page, { x: visible.x - x, y: visible.y - y, w: visible.w, h: visible.h }, tone);
+      drawPage(ctx, page, { x: region.x - x, y: region.y - y, w: region.w, h: region.h }, tone);
     }
     drawTapes(ctx, page);
     ctx.restore();
@@ -366,6 +432,7 @@ function paint() {
     ctx.stroke();
     ctx.restore();
   }
+  ctx.restore();
 }
 
 /** The line being drawn, the lasso, the selection and the eraser. */
@@ -388,6 +455,9 @@ function paintLive() {
   } else if (g?.kind === 'tape') {
     ctx.translate(g.at.x, g.at.y);
     if (g.tape) drawTape(ctx, g.tape, false);
+  } else if (g?.kind === 'figure') {
+    ctx.translate(g.at.x, g.at.y);
+    for (const item of g.items) drawItem(ctx, item, tone, imageFor, false);
   } else if (g?.kind === 'lasso' && g.pts.length > 2) {
     ctx.translate(g.at.x, g.at.y);
     ctx.beginPath();
@@ -442,6 +512,26 @@ function paintSelection(ctx: CanvasRenderingContext2D) {
 
 let frame = 0;
 let baseStale = false;
+/** The part of the pages to draw again when not everything is, in document units. */
+let stalePart: Rect | null = null;
+interface Stamp {
+  id: string;
+  items: readonly NoteItem[];
+  rect: Rect;
+}
+/** Items to draw over what is on screen on the next frame. */
+let stamps: Stamp[] = [];
+
+function addStale(id: string, rect: Rect) {
+  const at = placeOf(id);
+  if (at) stalePart = union(stalePart, inflate({ ...rect, x: rect.x + at.x, y: rect.y + at.y }, 3));
+}
+
+/** Draws part of a page again on the next frame. */
+function scheduleRect(id: string, rect: Rect) {
+  addStale(id, rect);
+  schedule(false);
+}
 
 /** Draws on the next frame: everything, or only the live layer. */
 function schedule(everything = true) {
@@ -449,9 +539,15 @@ function schedule(everything = true) {
   if (frame) return;
   frame = requestAnimationFrame(() => {
     frame = 0;
-    if (baseStale) {
+    const added = stamps;
+    stamps = [];
+    if (!baseStale && !stalePart) for (const one of added) paintStamp(one);
+    else {
+      for (const { id, rect } of added) addStale(id, rect);
+      const part = baseStale ? null : stalePart;
       baseStale = false;
-      paint();
+      stalePart = null;
+      paint(part);
       placeEditor();
       reportState();
     }
@@ -477,9 +573,12 @@ function setItems(id: string, items: readonly NoteItem[]) {
   const patch = diffItems(before, items);
   const gone = new Set(patch.remove);
   let rect: Rect | null = null;
-  for (const item of before) if (gone.has(item.id)) rect = union(rect, itemRect(item));
-  for (const { item } of patch.add) rect = union(rect, itemRect(item));
-  if (rect) invalidate(id, rect);
+  for (const item of before) if (gone.has(item.id)) rect = union(rect, paintedRect(item));
+  for (const { item } of patch.add) rect = union(rect, paintedRect(item));
+  if (!rect) return;
+  // A finished line goes on top of the rest, which then need not be drawn again.
+  if (!gone.size && patch.add.every(({ index }) => index >= before.length)) stamp(id, patch.add.map(({ item }) => item), rect);
+  else invalidate(id, rect);
 }
 
 function save(before: Contents, after: Contents) {
@@ -542,9 +641,25 @@ function selectedItems(): NoteItem[] {
   return (contents.get(selection?.page ?? '') ?? []).filter((item) => ids.has(item.id));
 }
 
-function select(page: string | null, ids: string[] = []) {
+/** Copies with their own ids; the lines of a figure stay one figure, apart from the one they were copied from. */
+function copied(items: readonly NoteItem[]): NoteItem[] {
+  const groups = new Map<string, string>();
+  return items.map((item) => {
+    if (item.type !== 'shape' || !item.group) return { ...item, id: newId() };
+    const group = groups.get(item.group) ?? newId();
+    groups.set(item.group, group);
+    return { ...item, id: newId(), group };
+  });
+}
+
+/** Selects items, and with any line of a figure the rest of it. */
+function select(page: string | null, chosen: string[] = []) {
   selection = null;
-  if (page && ids.length) {
+  if (page && chosen.length) {
+    const first = new Set(chosen);
+    const items = contents.get(page) ?? [];
+    const groups = new Set(items.flatMap((item) => (item.type === 'shape' && item.group && first.has(item.id) ? [item.group] : [])));
+    const ids = groups.size ? items.filter((item) => first.has(item.id) || (item.type === 'shape' && item.group && groups.has(item.group))).map((item) => item.id) : chosen;
     selection = { page, ids, rect: { x: 0, y: 0, w: 0, h: 0 } };
     selection.rect = selectedItems().reduce<Rect | null>((rect, item) => union(rect, itemRect(item)), null)!;
   }
@@ -571,7 +686,7 @@ function lift(on: boolean) {
   for (const item of selectedItems()) {
     if (on) lifted.add(item.id);
     else lifted.delete(item.id);
-    invalidate(selection!.page, itemRect(item));
+    invalidate(selection!.page, paintedRect(item));
   }
 }
 
@@ -586,9 +701,9 @@ function dropSelection(scale: number, dx: number, dy: number) {
   const target = pageAt(cx, cy)?.at;
   if (target && target.page.id !== id && contents.has(target.page.id)) {
     const there = contents.get(target.page.id)!;
-    const moved = items
-      .filter((item) => chosen.has(item.id))
-      .map((item) => ({ ...transformItem(item, scale, rect.x, rect.y, dx + from.x - target.x, dy + from.y - target.y), id: newId() }));
+    const moved = copied(
+      items.filter((item) => chosen.has(item.id)).map((item) => transformItem(item, scale, rect.x, rect.y, dx + from.x - target.x, dy + from.y - target.y)),
+    );
     setItems(id, items.filter((item) => !chosen.has(item.id)));
     setItems(target.page.id, [...there, ...moved]);
     commit(new Map([[id, items], [target.page.id, there]]));
@@ -611,7 +726,7 @@ function selectionAction(action: SelectionAction) {
     edit(id, (items) => items.filter((item) => !chosen.has(item.id)));
     select(null);
   } else if (action === 'duplicate') {
-    const copies = selectedItems().map((item) => ({ ...transformItem(item, 1, 0, 0, 24, 24), id: newId() }));
+    const copies = copied(selectedItems().map((item) => transformItem(item, 1, 0, 0, 24, 24)));
     edit(id, (items) => [...items, ...copies]);
     select(id, copies.map((item) => item.id));
   } else if (action === 'front' || action === 'back') {
@@ -734,16 +849,18 @@ function tapText(at: Placed, x: number, y: number) {
 
 type InkTool = Extract<ActiveTool, { id: 'pen' | 'highlighter' }>;
 
-interface DrawGesture {
+interface DrawGesture extends InkTrace {
   kind: 'draw';
   pointer: number;
   at: Placed;
   tool: InkTool;
-  pts: number[];
-  pressures: number[] | null;
+  /** Where the system expects the pen next, drawn until it gets there. */
+  ahead: number[];
   /** Straightened by holding still. */
   shape: Pick<ShapeItem, 'pts' | 'closed' | 'smooth'> | null;
   isLine: boolean;
+  /** When it began to settle into `shape`; null once it has. */
+  morph: number | null;
   hold: ReturnType<typeof setTimeout> | undefined;
   still: { x: number; y: number };
 }
@@ -753,6 +870,7 @@ type Gesture =
   | { kind: 'erase'; pointer: number; before: Map<string, readonly NoteItem[]>; last: { x: number; y: number }; radius: number; whole: boolean }
   | { kind: 'lasso'; pointer: number; at: Placed; pts: number[] }
   | { kind: 'tape'; pointer: number; at: Placed; x: number; y: number; tape: TapeItem | null }
+  | { kind: 'figure'; pointer: number; at: Placed; x: number; y: number; items: ShapeItem[] }
   | { kind: 'move'; pointer: number; x: number; y: number; dx: number; dy: number }
   | { kind: 'scale'; pointer: number; scale: number }
   | { kind: 'pan'; pointer: number; vx: number; vy: number; time: number }
@@ -777,9 +895,28 @@ function stopFling() {
 
 function drawnItem(g: DrawGesture, id: string): StrokeItem | ShapeItem {
   const common = { id, tool: g.tool.id === 'pen' ? g.tool.pen : ('highlighter' as const), color: g.tool.color, width: g.tool.width };
+  if (g.shape && g.morph !== null && id === 'live') {
+    const t = Math.min(1, (performance.now() - g.morph) / MORPH_MS);
+    return { type: 'shape', ...common, pts: morph(g.pts, g.shape, 1 - (1 - t) ** 3), closed: false, smooth: false };
+  }
   if (g.shape) return { type: 'shape', ...common, pts: g.shape.pts, closed: g.shape.closed, smooth: g.shape.smooth };
-  // A copy, as paths are kept per item and these points still grow.
-  return { type: 'stroke', ...common, pts: [...g.pts], ...(g.pressures ? { pressures: [...g.pressures] } : {}) };
+  return { type: 'stroke', ...common, ...inkPoints(g, view.scale, decimalsAt(view.scale * dpr), id === 'live' ? g.ahead : []) };
+}
+
+/** Where an event is on a page, kept inside it. */
+function inkSample(at: Placed, event: PointerEvent): InkSample {
+  const doc = toDoc(event.clientX, event.clientY);
+  return {
+    x: Math.min(at.page.w, Math.max(0, doc.x - at.x)),
+    y: Math.min(at.page.h, Math.max(0, doc.y - at.y)),
+    pressure: event.pressure,
+    time: event.timeStamp,
+  };
+}
+
+function figureItems({ color, width: line }: Extract<ActiveTool, { id: 'shape' }>, outlines: readonly Outline[]): ShapeItem[] {
+  const group = outlines.length > 1 ? { group: newId() } : null;
+  return outlines.map((outline) => ({ id: newId(), type: 'shape', tool: 'ball', color, ...inkedLine(outline, line), ...group }));
 }
 
 /** Ends the gesture without keeping what it did. */
@@ -844,10 +981,11 @@ function begin(event: PointerEvent) {
         pointer,
         at,
         tool,
-        pts: [round1(x), round1(y)],
-        pressures: event.pointerType === 'pen' && event.pressure > 0 ? [event.pressure] : null,
+        ...startInk({ x, y, pressure: event.pressure, time: event.timeStamp }, event.pointerType === 'pen' && event.pressure > 0, decimalsAt(view.scale * dpr)),
+        ahead: [],
         shape: null,
         isLine: false,
+        morph: null,
         hold: undefined,
         still: { x: clientX, y: clientY },
       };
@@ -859,6 +997,9 @@ function begin(event: PointerEvent) {
       break;
     case 'tape':
       gesture = { kind: 'tape', pointer, at, x, y, tape: null };
+      break;
+    case 'shape':
+      gesture = { kind: 'figure', pointer, at, x, y, items: [] };
       break;
     case 'text':
       gesture = { kind: 'press', pointer };
@@ -874,23 +1015,32 @@ function straighten(g: DrawGesture) {
   g.shape = shape;
   g.isLine = shape.kind === 'line';
   post({ type: 'snapped' });
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) settle(g);
   schedule(false);
 }
 
+/** Draws the line turning into its shape, frame by frame. */
+function settle(g: DrawGesture) {
+  const began = performance.now();
+  g.morph = began;
+  const step = () => {
+    if (gesture !== g) return;
+    if (performance.now() - began >= MORPH_MS) g.morph = null;
+    else requestAnimationFrame(step);
+    schedule(false);
+  };
+  requestAnimationFrame(step);
+}
+
 function drawTo(g: DrawGesture, event: PointerEvent) {
-  const doc = toDoc(event.clientX, event.clientY);
-  const x = Math.min(g.at.page.w, Math.max(0, doc.x - g.at.x));
-  const y = Math.min(g.at.page.h, Math.max(0, doc.y - g.at.y));
+  const sample = inkSample(g.at, event);
+  const { x, y } = sample;
   if (g.shape) {
     // A straightened line still follows the pen by its end.
     if (g.isLine) g.shape = { ...g.shape, pts: snapLine(g.shape.pts[0], g.shape.pts[1], x, y, 3).map(round1) };
     return;
   }
-  const n = g.pts.length;
-  if (Math.hypot(x - g.pts[n - 2], y - g.pts[n - 1]) >= 0.9 / view.scale) {
-    g.pts.push(round1(x), round1(y));
-    g.pressures?.push(Math.round(event.pressure * 100) / 100);
-  }
+  extendInk(g, sample, view.scale, decimalsAt(view.scale * dpr));
   if (g.hold === undefined || Math.hypot(event.clientX - g.still.x, event.clientY - g.still.y) > HOLD_SLOP) {
     g.still = { x: event.clientX, y: event.clientY };
     clearTimeout(g.hold);
@@ -908,7 +1058,13 @@ function eraseTo(x: number, y: number) {
     const path = [g.last.x - found.at.x, g.last.y - found.at.y, found.x, found.y] as const;
     if (items) {
       let changed = false;
+      // Whole lines: a figure goes with all of its lines.
+      const figures = new Set(g.whole ? items.flatMap((item) => (item.type === 'shape' && item.group && touchesLine(item, path, g.radius) ? [item.group] : [])) : []);
       const next = items.flatMap((item): NoteItem[] => {
+        if (item.type === 'shape' && item.group && figures.has(item.group)) {
+          changed = true;
+          return [];
+        }
         if (item.type === 'text' || item.type === 'image' || !touchesLine(item, path, g.radius)) return [item];
         const left = g.whole || item.type === 'tape' ? [] : eraseLine(item, path, g.radius, newId);
         if (left[0] !== item) changed = true;
@@ -1006,6 +1162,10 @@ function onMove(event: PointerEvent) {
     case 'draw': {
       const steps = event.getCoalescedEvents?.() ?? [];
       for (const step of steps.length ? steps : [event]) drawTo(g, step);
+      g.ahead = (event.getPredictedEvents?.() ?? []).flatMap((next) => {
+        const { x, y } = inkSample(g.at, next);
+        return [x, y];
+      });
       break;
     }
     case 'erase': {
@@ -1024,6 +1184,14 @@ function onMove(event: PointerEvent) {
       const clampX = Math.min(g.at.page.w, Math.max(0, doc.x - g.at.x));
       const pts = snapLine(g.x, g.y, clampX, doc.y - g.at.y, 10).map(round1);
       g.tape = start.tap ? null : { id: 'live', type: 'tape', color: tool.color, width: tool.width, pts };
+      break;
+    }
+    case 'figure': {
+      if (tool.id !== 'shape') break;
+      const { page } = g.at;
+      const x = Math.min(page.w, Math.max(0, doc.x - g.at.x));
+      const y = Math.min(page.h, Math.max(0, doc.y - g.at.y));
+      g.items = start.tap ? [] : figureItems(tool, figureOutlines(tool.figure, g.x, g.y, x, y, page, tool.width));
       break;
     }
     case 'move':
@@ -1139,6 +1307,15 @@ function onUp(event: PointerEvent) {
       else if (Math.hypot(tape.pts[2] - tape.pts[0], tape.pts[3] - tape.pts[1]) >= 10) {
         edit(g.at.page.id, (items) => [...items, { ...tape, id: newId() }]);
       }
+      break;
+    }
+    case 'figure': {
+      if (tool.id !== 'shape' || (tap && tapAt(x, y, true))) break;
+      const { page } = g.at;
+      const added = tap ? figureItems(tool, tappedFigure(tool.figure, g.x, g.y, page, tool.width)) : g.items;
+      // A drag off the edge it began at has no room for anything.
+      const { w, h } = outlinesRect(added);
+      if (Math.max(w, h) >= 10) edit(page.id, (items) => [...items, ...added]);
       break;
     }
     case 'move':
@@ -1341,7 +1518,7 @@ async function exportPdf(title: string) {
 }
 
 /** Draws what the note's cover shows and returns its edge's colour. */
-async function drawCoverOn(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, { page, tone: onTone, items, print, front }: Extract<ToEngine, { type: 'cover' }>): Promise<string> {
+async function drawCoverOn(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, { page, tone: onTone, items, print, front, scale: times = 1 }: Extract<ToEngine, { type: 'cover' }>): Promise<string> {
   if (front?.style.kind === 'design') {
     drawCoverDesign(ctx, front.style.pattern, front.style.color, front.title, front.folder);
     return front.style.color;
@@ -1358,9 +1535,9 @@ async function drawCoverOn(canvas: HTMLCanvasElement, ctx: CanvasRenderingContex
   await loadImages(page, items);
   // An answer sheet shows its right half, where the writing starts.
   const across = isAnswerSheet(page) ? Math.min(page.w, (page.h * COVER_WIDTH) / COVER_HEIGHT) : page.w;
-  const scale = COVER_WIDTH / across;
+  const scale = (COVER_WIDTH * times) / across;
   // A longer page shows its top.
-  canvas.height = Math.max(1, Math.min(COVER_HEIGHT, Math.round(page.h * scale)));
+  canvas.height = Math.max(1, Math.min(COVER_HEIGHT * times, Math.round(page.h * scale)));
   ctx.imageSmoothingQuality = 'high';
   ctx.setTransform(scale, 0, 0, scale, (across - page.w) * scale, 0);
   contents.set(page.id, items);
@@ -1373,7 +1550,7 @@ async function drawCoverOn(canvas: HTMLCanvasElement, ctx: CanvasRenderingContex
 
 async function drawCover(message: Extract<ToEngine, { type: 'cover' }>) {
   const canvas = document.createElement('canvas');
-  canvas.width = COVER_WIDTH;
+  canvas.width = COVER_WIDTH * (message.scale ?? 1);
   canvas.height = COVER_HEIGHT;
   const ctx = canvas.getContext('2d', { alpha: false })!;
   ctx.imageSmoothingQuality = 'high';

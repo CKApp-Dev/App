@@ -8,7 +8,7 @@ const newId = () => `new${(made += 1)}`;
 
 const items: NoteItem[] = [
   { id: 'a', type: 'stroke', tool: 'fountain', color: 'ink', width: 3, pts: [1, 2, 3.5, 4], pressures: [0.2, 1] },
-  { id: 'b', type: 'shape', tool: 'ball', color: '#DC3B3B', width: 2, pts: [0, 0, 9, 0, 9, 9], closed: true, smooth: false },
+  { id: 'b', type: 'shape', tool: 'ball', color: '#DC3B3B', width: 2, pts: [0, 0, 9, 0, 9, 9], closed: true, smooth: false, dashed: true, group: 'g' },
   { id: 'c', type: 'tape', color: '#F2A65A', width: 30, pts: [0, 5, 90, 5] },
   { id: 'd', type: 'text', text: '牛頓 "F=ma" 😀\n\u2028', color: 'ink', size: 26, x: 1, y: 2, w: 100, h: 72 },
   { id: 'e', type: 'image', asset: 'photo.jpg', x: 0, y: 0, w: 40, h: 30 },

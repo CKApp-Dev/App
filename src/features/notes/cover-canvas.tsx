@@ -21,6 +21,8 @@ export interface CoverJob {
   print?: number;
   /** Drawn instead of the page. */
   front?: CoverFront;
+  /** Over 1, a larger picture: times the usual width. */
+  scale?: number;
   image: (asset: string) => Promise<string | null>;
 }
 
@@ -36,7 +38,7 @@ export function CoverCanvas({ job, onCover, onFail }: {
   const { key } = job;
 
   const draw = useEffectEvent(() => {
-    web.current?.send({ type: 'cover', key, page: job.page, tone: job.tone, items: job.items(), print: job.print, front: job.front });
+    web.current?.send({ type: 'cover', key, page: job.page, tone: job.tone, items: job.items(), print: job.print, front: job.front, scale: job.scale });
   });
   const fail = useEffectEvent(() => onFail(key));
   useEffect(() => {

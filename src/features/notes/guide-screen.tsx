@@ -21,6 +21,7 @@ const TOOL_ICONS: Record<ToolId, IconValue> = {
   select: icons.lasso,
   text: icons.typing,
   tape: icons.tape,
+  shape: icons.shapes,
 };
 
 /** Where a list keeps what can be done with a note. */
@@ -48,6 +49,9 @@ const GUIDE: readonly { title: string; footer?: string; topics: readonly Topic[]
       ...TOOLS.map(({ id, label, help }) => ({ title: label, help, icon: TOOL_ICONS[id] })),
       { title: '加入照片', help: PHOTO_HELP, icon: icons.photo },
       { title: '用手指寫字', help: FINGER_HELP, icon: icons.finger },
+      ...(process.env.EXPO_OS === 'ios'
+        ? [{ title: 'Apple Pencil 點兩下', help: '用手指在筆身點兩下換成橡皮擦，再點兩下換回原本的工具。要用支援點兩下的 Apple Pencil。', icon: icons.eraser }]
+        : []),
       { title: '收起工具列', help: '點顏色那一排最右邊的箭頭，紙會變大，還是可以繼續寫。點「工具」就會再打開。', icon: icons.hideTools },
     ],
   },

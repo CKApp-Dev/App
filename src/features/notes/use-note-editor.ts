@@ -36,6 +36,8 @@ export function activeTool(toolbox: Toolbox): ActiveTool {
       return { id: 'text', ...toolbox.text };
     case 'tape':
       return { id: 'tape', ...toolbox.tape };
+    case 'shape':
+      return { id: 'shape', ...toolbox.shape };
     case 'select':
       return { id: 'select' };
   }
@@ -55,6 +57,8 @@ export function useNoteEditor(
   const [state, setState] = useState(START);
   const [ready, setReady] = useState(false);
   const [exporting, setExporting] = useState<{ done: number; total: number } | null>(null);
+  /** False while another screen, such as 名稱與科目, is over the note. */
+  const focused = useIsFocused();
   /** The page to scroll to once the canvas knows of it. */
   const show = useRef<string | undefined>(undefined);
   const pdf = useRef<File | null>(null);
@@ -124,6 +128,18 @@ export function useNoteEditor(
     if (process.env.EXPO_OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
   }
 
+  /** The tool a second double-tap goes back to from the eraser. */
+  const beforeEraser = useRef<ToolId>('pen');
+  useEffect(() => {
+    if (toolbox.tool !== 'eraser') beforeEraser.current = toolbox.tool;
+  }, [toolbox.tool]);
+  /** A double-tap on an Apple Pencil: the eraser, and back. */
+  function pencilTap() {
+    if (readOnly || !ready || !focused || exporting) return;
+    changeTool({ tool: toolbox.tool === 'eraser' ? beforeEraser.current : 'eraser' });
+    void Haptics.selectionAsync();
+  }
+
   /** Whether a finger writes, or scrolls and leaves writing to a stylus. */
   function setFinger(writes: boolean) {
     setToolbox({ stylusOnly: !writes });
@@ -170,7 +186,6 @@ export function useNoteEditor(
     };
   }, [session]);
   // Android's back closes the note as 關閉 does; over it, 名稱與科目 has its own.
-  const focused = useIsFocused();
   useEffect(() => {
     if (!focused) return;
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -372,6 +387,7 @@ export function useNoteEditor(
     state,
     toolbox,
     changeTool,
+    pencilTap,
     setFinger,
     say,
     hint,

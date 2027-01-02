@@ -71,7 +71,14 @@ function readItem(raw: unknown, id: string, assets: Raw): NoteItem | null {
     case 'stroke':
     case 'shape': {
       if ((tool !== 'fountain' && tool !== 'ball' && tool !== 'highlighter') || !isColor(color) || !isNumber(width, 0.1, 400) || !isPoints(pts)) return null;
-      if (type === 'shape') return { id, type, tool, color, width, pts, closed: raw.closed === true, smooth: raw.smooth === true };
+      if (type === 'shape') {
+        const { closed, smooth, dashed, group } = raw;
+        return {
+          id, type, tool, color, width, pts, closed: closed === true, smooth: smooth === true,
+          ...(dashed === true ? { dashed } : null),
+          ...(typeof group === 'string' && group.length > 0 && group.length <= 40 ? { group } : null),
+        };
+      }
       const { pressures } = raw;
       const pressed = Array.isArray(pressures) && pressures.length === pts.length / 2 && pressures.every((n) => isNumber(n, 0, 1));
       return { id, type, tool, color, width, pts, ...(pressed ? { pressures: pressures as number[] } : null) };
