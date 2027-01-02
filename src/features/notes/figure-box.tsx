@@ -4,7 +4,7 @@
 // (/note-figure). React Native views, as the toolbar and the page are.
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
-import { BackHandler, FlatList, Image, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ViewToken } from 'react-native';
+import { BackHandler, FlatList, Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ViewToken } from 'react-native';
 
 import { PlatformSymbol } from '@/components/symbol';
 import { useNotesStore } from '@/store/notes';
@@ -22,6 +22,11 @@ import { Pictures, usePicture } from './picture-grid';
 const COLUMNS = 3;
 const LARGE_TEXT = 1.6;
 const MAX_TEXT = 1.8;
+/**
+ * A long name shrinks a little on iOS. Android would shrink any name to 4 pt when
+ * its box is rounded a pixel short, so there a long one takes a second line.
+ */
+const SHRINKS = Platform.OS === 'ios';
 
 /** A line of the list: a group's title, or the next of its figures. */
 type Line = { key: string; title: string; figures?: undefined } | { key: string; figures: readonly FigureId[] };
@@ -170,8 +175,8 @@ function Tile({ figure, tone, selected, palette }: { figure: FigureId; tone: Ton
         {picture ? <Image source={{ uri: picture }} style={styles.picture} accessible={false} /> : null}
       </View>
       <Text
-        numberOfLines={1}
-        adjustsFontSizeToFit
+        numberOfLines={SHRINKS ? 1 : 2}
+        adjustsFontSizeToFit={SHRINKS}
         minimumFontScale={0.75}
         maxFontSizeMultiplier={MAX_TEXT}
         style={[styles.name, { color: selected ? palette.tint : palette.text }, selected ? styles.selected : null]}>
